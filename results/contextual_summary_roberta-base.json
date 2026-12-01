@@ -1,0 +1,23 @@
+{
+  "n_docs": 31982,
+  "n_chunks": 32008,
+  "docs_over_limit": 26,
+  "pct_docs_over_limit": 0.08,
+  "docs_without_tokens": 0,
+  "seconds": 126.6,
+  "device": "cuda",
+  "fp16": true,
+  "model": "roberta-base",
+  "pooling": "media de los tokens del texto (sin <s> ni </s>)",
+  "long_documents": "trozos consecutivos de hasta 510 tokens; media sobre todos los tokens",
+  "token_lengths": {
+    "min": 2.0,
+    "p25": 334.0,
+    "median": 361.0,
+    "p75": 383.0,
+    "p95": 416.0,
+    "max": 795.0
+  },
+  "embedding_dim": 768,
+  "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU"
+}
