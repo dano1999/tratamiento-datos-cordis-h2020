@@ -1,0 +1,45 @@
+# --- Datos: NO se suben (lo exige el enunciado) ---
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.xlsx
+*.zip
+
+# --- Artefactos pesados (embeddings, modelos entrenados) ---
+*.npy
+*.npz
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.pkl
+models/
+checkpoints/
+wandb/
+runs/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- IDE / SO ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+__MACOSX/
+
+# --- Logs ---
+*.log
+
+# figures/ y results/ SÍ se suben: el README enlaza las figuras y tablas.

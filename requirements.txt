@@ -1,0 +1,37 @@
+# Python 3.12 recomendado (todas las librerías tienen wheels para Windows).
+# Instalación:  pip install -r requirements.txt
+#               python -m spacy download en_core_web_sm
+#               pip install -e .
+#
+# PyTorch: la línea de abajo instala la versión CPU en Windows. Si tienes GPU
+# NVIDIA y quieres usarla, instala torch antes siguiendo https://pytorch.org
+# (elige CUDA) y después el resto del fichero.
+
+# --- datos ---
+numpy==2.5.5
+# pandas<3: en Windows 11 con Control inteligente de aplicaciones activado,
+# un módulo de pandas 3.x queda bloqueado ("DLL load failed ... Control de aplicaciones").
+pandas==2.3.3
+openpyxl==3.1.5
+pyarrow==26.0.1
+
+# --- ML clásico y visualización ---
+scikit-learn==1.9.1
+scipy==1.18.1
+matplotlib==3.11.2
+seaborn==0.13.2
+wordcloud==1.9.6
+
+# --- NLP ---
+# Modelo de spaCy (se instala aparte): python -m spacy download en_core_web_sm  -> 3.8.0
+spacy==3.8.18
+gensim==4.4.0
+
+# --- deep learning ---
+torch==2.15.0
+transformers==5.25.0
+accelerate==1.16.0
+
+# --- utilidades ---
+tqdm==4.70.1
+ipykernel==7.4.0
