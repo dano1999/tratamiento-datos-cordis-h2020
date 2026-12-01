@@ -1,0 +1,11 @@
+{
+  "rule": "first_valid",
+  "n_total": 35378,
+  "n_kept": 31982,
+  "pct_kept": 90.4,
+  "splits": {
+    "train": 22387,
+    "val": 4795,
+    "test": 4800
+  }
+}
