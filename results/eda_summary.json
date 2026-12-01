@@ -1,0 +1,72 @@
+{
+  "raw_rows": 35378,
+  "raw_cols": 19,
+  "dataset_rows": 31982,
+  "imbalance_l2": {
+    "n_classes": 39,
+    "max_class": "biological sciences",
+    "max_n": 3464,
+    "min_class": "other medical sciences",
+    "min_n": 9,
+    "ratio_max_min": 384.9,
+    "normalized_entropy": 0.851,
+    "baseline_accuracy": 0.1083,
+    "baseline_macro_f1": 0.005
+  },
+  "imbalance_l1": {
+    "n_classes": 6,
+    "max_class": "natural sciences",
+    "max_n": 12523,
+    "min_class": "agricultural sciences",
+    "min_n": 647,
+    "ratio_max_min": 19.4,
+    "normalized_entropy": 0.836,
+    "baseline_accuracy": 0.3916,
+    "baseline_macro_f1": 0.0938
+  },
+  "n_l2_per_project": {
+    "1": 10307,
+    "2": 10172,
+    "3": 7126,
+    "4": 3368,
+    "5": 1005,
+    "6": 4
+  },
+  "summary_words": {
+    "count": 31982.0,
+    "mean": 265.3,
+    "std": 41.9,
+    "min": 1.0,
+    "25%": 257.0,
+    "50%": 276.0,
+    "75%": 289.0,
+    "max": 587.0
+  },
+  "summary_chars": {
+    "count": 31982.0,
+    "mean": 1838.1,
+    "std": 278.2,
+    "min": 5.0,
+    "25%": 1813.0,
+    "50%": 1960.0,
+    "75%": 1991.0,
+    "max": 3988.0
+  },
+  "pct_summaries_ge_1990_chars": 27.0,
+  "pct_summaries_gt_2000_chars": 1.3,
+  "n_summaries_lt_30_words": 25,
+  "projects_per_year": {
+    "2014": 311,
+    "2015": 4473,
+    "2016": 4675,
+    "2017": 4667,
+    "2018": 4540,
+    "2019": 4799,
+    "2020": 3823,
+    "2021": 3833,
+    "2022": 848,
+    "2023": 2
+  },
+  "n_coordinator_countries": 57,
+  "train_vocab_size_min_df5": 21434
+}
