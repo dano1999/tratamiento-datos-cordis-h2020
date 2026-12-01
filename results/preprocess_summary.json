@@ -1,0 +1,18 @@
+{
+  "spacy_model": "en_core_web_sm",
+  "min_token_len": 3,
+  "seconds": 130.9,
+  "tokens_per_doc": {
+    "count": 31982.0,
+    "mean": 156.4,
+    "std": 25.0,
+    "min": 0.0,
+    "25%": 151.0,
+    "50%": 163.0,
+    "75%": 171.0,
+    "max": 362.0
+  },
+  "pct_tokens_kept": 58.9,
+  "docs_without_tokens": 1,
+  "train_vocab_size_raw": 77389
+}
