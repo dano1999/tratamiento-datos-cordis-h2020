@@ -1,0 +1,96 @@
+[
+  {
+    "representation": "tfidf",
+    "rep_params": {
+      "max_df": 0.25,
+      "ngram_range": [
+        1,
+        2
+      ]
+    },
+    "config": {
+      "hidden": [
+        256
+      ],
+      "dropout": 0.5,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "batch_size": 256,
+      "max_epochs": 40,
+      "patience": 5,
+      "class_weighted": true
+    },
+    "best_epoch": 15,
+    "epochs_run": 20,
+    "seconds": 24.4,
+    "val_macro_f1": 0.3874,
+    "val_accuracy": 0.5174,
+    "val_weighted_f1": 0.5129
+  },
+  {
+    "representation": "w2v_mean",
+    "rep_params": {},
+    "config": {
+      "hidden": [
+        512
+      ],
+      "dropout": 0.2,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "batch_size": 256,
+      "max_epochs": 40,
+      "patience": 5,
+      "class_weighted": true
+    },
+    "best_epoch": 19,
+    "epochs_run": 24,
+    "seconds": 2.0,
+    "val_macro_f1": 0.3312,
+    "val_accuracy": 0.4263,
+    "val_weighted_f1": 0.439
+  },
+  {
+    "representation": "w2v_tfidf",
+    "rep_params": {},
+    "config": {
+      "hidden": [
+        512
+      ],
+      "dropout": 0.2,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "batch_size": 256,
+      "max_epochs": 40,
+      "patience": 5,
+      "class_weighted": true
+    },
+    "best_epoch": 19,
+    "epochs_run": 24,
+    "seconds": 2.0,
+    "val_macro_f1": 0.3345,
+    "val_accuracy": 0.425,
+    "val_weighted_f1": 0.4376
+  },
+  {
+    "representation": "roberta",
+    "rep_params": {},
+    "config": {
+      "hidden": [
+        512
+      ],
+      "dropout": 0.2,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "batch_size": 256,
+      "max_epochs": 40,
+      "patience": 5,
+      "class_weighted": true
+    },
+    "best_epoch": 17,
+    "epochs_run": 22,
+    "seconds": 2.5,
+    "val_macro_f1": 0.3388,
+    "val_accuracy": 0.4171,
+    "val_weighted_f1": 0.4251
+  }
+]
