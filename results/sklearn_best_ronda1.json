@@ -1,0 +1,110 @@
+[
+  {
+    "representation": "roberta",
+    "rep_params": {},
+    "model": "linsvc",
+    "params": {
+      "C": 0.001,
+      "class_weight": "balanced"
+    },
+    "val_macro_f1": 0.3025,
+    "val_accuracy": 0.3931,
+    "val_weighted_f1": 0.4149
+  },
+  {
+    "representation": "roberta",
+    "rep_params": {},
+    "model": "logreg",
+    "params": {
+      "C": 0.01,
+      "class_weight": null
+    },
+    "val_macro_f1": 0.3119,
+    "val_accuracy": 0.4561,
+    "val_weighted_f1": 0.4474
+  },
+  {
+    "representation": "tfidf",
+    "rep_params": {
+      "max_df": 0.25,
+      "ngram_range": [
+        1,
+        2
+      ]
+    },
+    "model": "linsvc",
+    "params": {
+      "C": 1.0,
+      "class_weight": "balanced"
+    },
+    "val_macro_f1": 0.4392,
+    "val_accuracy": 0.5383,
+    "val_weighted_f1": 0.5364
+  },
+  {
+    "representation": "tfidf",
+    "rep_params": {
+      "max_df": 0.1,
+      "ngram_range": [
+        1,
+        1
+      ]
+    },
+    "model": "logreg",
+    "params": {
+      "C": 3.0,
+      "class_weight": "balanced"
+    },
+    "val_macro_f1": 0.4163,
+    "val_accuracy": 0.5047,
+    "val_weighted_f1": 0.5088
+  },
+  {
+    "representation": "w2v_mean",
+    "rep_params": {},
+    "model": "linsvc",
+    "params": {
+      "C": 0.1,
+      "class_weight": null
+    },
+    "val_macro_f1": 0.3094,
+    "val_accuracy": 0.4672,
+    "val_weighted_f1": 0.4532
+  },
+  {
+    "representation": "w2v_mean",
+    "rep_params": {},
+    "model": "logreg",
+    "params": {
+      "C": 0.1,
+      "class_weight": null
+    },
+    "val_macro_f1": 0.315,
+    "val_accuracy": 0.4624,
+    "val_weighted_f1": 0.4523
+  },
+  {
+    "representation": "w2v_tfidf",
+    "rep_params": {},
+    "model": "linsvc",
+    "params": {
+      "C": 0.1,
+      "class_weight": null
+    },
+    "val_macro_f1": 0.3031,
+    "val_accuracy": 0.4674,
+    "val_weighted_f1": 0.4531
+  },
+  {
+    "representation": "w2v_tfidf",
+    "rep_params": {},
+    "model": "logreg",
+    "params": {
+      "C": 1.0,
+      "class_weight": null
+    },
+    "val_macro_f1": 0.3121,
+    "val_accuracy": 0.4561,
+    "val_weighted_f1": 0.4501
+  }
+]
