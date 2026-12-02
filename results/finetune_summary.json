@@ -1,0 +1,26 @@
+{
+  "config": {
+    "model_name": "roberta-base",
+    "max_length": 512,
+    "batch_size": 8,
+    "grad_accum": 4,
+    "lr": 2e-05,
+    "weight_decay": 0.01,
+    "epochs": 6,
+    "warmup_ratio": 0.06,
+    "class_weighted": true,
+    "seed": 42
+  },
+  "best_epoch": 6,
+  "best_val": {
+    "macro_f1": 0.4581,
+    "accuracy": 0.5458,
+    "weighted_f1": 0.5497
+  },
+  "train_minutes": 43.3,
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU",
+  "n_train": 22387,
+  "n_val": 4795,
+  "n_test": 4800
+}
