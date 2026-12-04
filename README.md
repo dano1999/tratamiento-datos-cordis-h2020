@@ -74,6 +74,9 @@ arbitraria, y los datos lo confirman:
 | Proyectos con una única categoría de nivel 2 | 32,2 % |
 | Proyectos con una única categoría de nivel 1 | 47,2 % |
 | Etiquetas que cambiarían con la regla «categoría de nivel 2 más frecuente» | 12,1 % |
+| Etiquetas que cambiarían con la regla «categoría de nivel 1 más frecuente» | 11,5 % |
+
+Las cuatro cifras las calcula `scripts/01_prepare_data.py` y se guardan en `results/prepare_summary.json`.
 
 Es decir, dos de cada tres proyectos pertenecen legítimamente a más de una disciplina de nivel 2, y
 el modelo puede «equivocarse» prediciendo una categoría que el proyecto también tiene (§5.4). Esto
