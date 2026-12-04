@@ -218,52 +218,243 @@ aparecen en ciencias sociales (proyectos de apoyo a la innovación en pymes) y e
 
 ## 3. Representaciones del texto
 
+Se comparan tres formas de convertir cada resumen en un vector. Todo lo que se aprende de los datos (vocabulario, pesos IDF, embeddings de Word2Vec, escaladores) se ajusta solo con la partición de entrenamiento y se aplica sin cambios a validación y test.
+
 ### 3.1. Preprocesamiento
-<!-- Pipeline exacto: tokenización, minúsculas, stopwords, lematización (spaCy) o stemming,
-     filtrado por longitud, min_df / max_df. Ejemplo de un resumen antes y después.
-     Tamaño del vocabulario resultante. -->
+
+TF-IDF y Word2Vec trabajan sobre el texto preprocesado con spaCy (`en_core_web_sm`, sin analizador sintáctico ni de entidades, `scripts/03_preprocess.py`). Cada resumen se convierte en la lista de sus lemas en minúsculas, conservando solo los tokens alfabéticos de tres o más caracteres que no son *stopwords*. Ejemplo de un resumen de entrenamiento (`results/preprocess_examples.md`):
+
+> **Original.** *Planetary seismology is a key technique to image the internal structure of planetary objects, and target fundamental science objectives…*
+>
+> **Preprocesado.** `planetary seismology key technique image internal structure planetary object target fundamental science objective…`
+
+| | Valor |
+|---|---:|
+| Lemas por resumen (media / mediana) | 156 / 163 |
+| Palabras conservadas | 58,9 % |
+| Resúmenes sin ningún token útil | 1 |
+| Vocabulario bruto de entrenamiento | 77.389 lemas |
+
+La lematización transforma cada documento por separado y no aprende nada del corpus, así que aplicarla a todos los proyectos antes de separar las particiones no filtra información de validación ni de test. El modelo RoBERTa no usa este preprocesamiento: necesita las frases completas para interpretar cada palabra en su contexto.
 
 ### 3.2. TF-IDF
-<!-- Parámetros (min_df, max_df, ngram_range, sublinear_tf), |V|, dispersión de la matriz.
-     Ajustado solo con train. -->
+
+Vectorizador de scikit-learn sobre los lemas, con `min_df = 5` (se descartan los términos que aparecen en menos de cinco resúmenes de entrenamiento) y `sublinear_tf = True` (se usa 1 + log(tf) para que un término repetido no domine el vector). Con unigramas, el vocabulario tiene 16.989 términos y cada documento usa 107 de media, de modo que solo el 0,63 % de la matriz es distinto de cero. Con bigramas, el vocabulario sube a 111.058 términos.
+
+El análisis exploratorio mostró que los términos más frecuentes son propios del género y no de la disciplina (§2.6). Sin embargo, con `max_df = 0,5` solo desaparecen tres términos (*project*, *develop*, *new*), porque palabras como *research* o *innovation* no llegan a la mitad de los resúmenes. Por eso `max_df` (0,1 · 0,25 · 0,5) y el rango de n-gramas (unigramas o unigramas + bigramas) se tratan como hiperparámetros y se eligen en validación junto con el modelo (§4.4).
 
 ### 3.3. Word2Vec
-<!-- ¿Entrenado con el corpus (solo train) o preentrenado? Parámetros.
-     Tratamiento de OOV y % de documentos sin ningún token utilizable.
-     Agregación (media / media ponderada TF-IDF). StandardScaler. -->
 
-### 3.4. Embeddings contextuales (Transformer congelado)
-<!-- Modelo usado (p. ej. bert-base / roberta-base), texto SIN preprocesar.
-     Cómo se pasa de tokens a un vector por documento ([CLS] vs mean pooling).
-     % de resúmenes que superan 512 tokens y qué se hace (truncado / ventanas). -->
+Se entrena un modelo Word2Vec propio con los resúmenes lematizados de entrenamiento (skip-gram, 200 dimensiones, ventana de 5 palabras, `min_count = 5`, 10 épocas). Se prefirió a unos vectores preentrenados de uso general porque el vocabulario de los resúmenes es muy técnico y así queda cubierto: solo el 3,6 % de los tokens de validación y de test no tiene vector, y ningún documento de esas particiones se queda sin tokens conocidos. El entrenamiento usa un solo hilo, una semilla fija y una función de *hash* determinista, así que con las versiones de `requirements.txt` cada ejecución da exactamente los mismos vectores. En otra máquina con otras bibliotecas numéricas podrían aparecer diferencias mínimas de redondeo.
+
+Los vecinos más cercanos confirman que los vectores capturan relaciones del dominio:
+
+| Palabra | Vecinos más cercanos |
+|---|---|
+| *solar* | photovoltaic, concentrating, concentrator, pvt, cpv |
+| *cancer* | prostate, melanoma, malignancy, breast, colorectal |
+| *quantum* | qip, polariton, qubit, entanglement, ultracold |
+| *manuscript* | coptic, text, unedited, commentary, epigraphy |
+| *crop* | cropping, barley, legume, tomato, agronomic |
+
+El vector de cada documento es la media de los vectores de sus palabras. Se comparan dos variantes: la media simple y la media ponderada por el peso TF-IDF de cada palabra, que debería reducir la influencia de los términos comunes. Antes de entrar en los modelos, los vectores se estandarizan con la media y la desviación de entrenamiento.
+
+### 3.4. Embeddings contextuales (RoBERTa congelado)
+
+Se usa `roberta-base` (Hugging Face) como extractor de características, con sus pesos congelados (`scripts/05_contextual_embeddings.py`). Cada resumen original, sin preprocesar, se representa por la media de los vectores de la última capa de todos sus tokens, sin contar los tokens especiales de inicio y fin (*mean pooling*, 768 dimensiones). Se descartó el vector del token inicial porque la capa `pooler` de este modelo no está preentrenada.
+
+![Longitud en tokens](figures/contextual_token_lengths.png)
+
+RoBERTa admite como máximo 512 tokens, incluidos los dos especiales que marcan el inicio y el final (`<s>` y `</s>`), así que en cada trozo caben 510 tokens de texto. Con su tokenizador, la mediana es de 361 tokens por resumen y el percentil 95 de 416, así que solo 26 resúmenes (0,08 %) superan ese límite. Esos se dividen en trozos consecutivos de 510 tokens y su vector es la media de todos sus tokens de texto, sumando los de todos los trozos, de forma que no se pierde texto. El cálculo de los 31.982 vectores tarda 127 s en una GPU RTX 5050 de portátil con precisión mixta. Los vectores también se estandarizan con las estadísticas de entrenamiento.
 
 ## 4. Modelos y protocolo experimental
 
+**Protocolo común.** Todos los modelos se entrenan con la misma partición de entrenamiento (22.387 resúmenes). Los hiperparámetros se eligen con la macro-F1 de validación (4.795), que también se usa para la parada temprana de las redes. El test (4.800) se usa una sola vez, en la evaluación final (§5). Los modelos finales se entrenan solo con entrenamiento, sin añadir validación, para que todos sigan exactamente el mismo protocolo (las redes y el fine-tuning necesitan la validación para decidir cuándo parar). Se descartó la validación cruzada porque multiplicaría por cinco el coste de una búsqueda que ya incluye cientos de entrenamientos, y una partición de validación de casi cinco mil documentos da una estimación estable.
+
 ### 4.1. Scikit-learn
+
+Se usan dos clasificadores lineales, regresión logística multinomial y SVM lineal (`LinearSVC`). Son la referencia habitual en clasificación de texto. Con representaciones dispersas de alta dimensión, un modelo lineal bien regularizado suele igualar a otros más complejos, y es mucho más rápido. Se descartaron k-NN y *random forest*, que escalan mal con más de cien mil dimensiones dispersas. En ambos modelos se ajusta la regularización `C` y la ponderación de clases (`class_weight="balanced"`, que da a cada clase un peso inversamente proporcional a su frecuencia y así compensa el desbalance). Con los vectores densos, la SVM resuelve el problema primal (`dual=False`), mucho más rápido cuando hay muchas más muestras que dimensiones. La búsqueda se reparte entre 12 procesos (`scripts/06_select_sklearn.py`).
+
 ### 4.2. Red neuronal en PyTorch
-<!-- Arquitectura, función de pérdida (¿ponderada por clase?), optimizador, early stopping
-     sobre validación, curvas de aprendizaje (figura). -->
+
+Perceptrón multicapa con una o dos capas ocultas (Linear → ReLU → Dropout) y una capa de salida de 39 clases (`src/cordis/nn.py`). Se entrena con entropía cruzada, opcionalmente ponderada por clase con la misma fórmula que `class_weight="balanced"`, optimizador AdamW (tasa de aprendizaje 10⁻³, *weight decay* 10⁻⁴) y lotes de 256 documentos. Se detiene cuando la macro-F1 de validación no mejora en 5 épocas y se recuperan los pesos de la mejor época. Con TF-IDF, la red usa la configuración del vectorizador elegida antes en la búsqueda de scikit-learn (`max_df` 0,25 y bigramas), así que su búsqueda se centra solo en la arquitectura y el entrenamiento. La primera capa se calcula como producto disperso, sin convertir los 111.058 términos en una matriz densa.
+
+![Curvas de aprendizaje](figures/mlp_learning_curves.png)
+
+Las curvas de la mejor red de cada representación muestran dos comportamientos distintos. Con TF-IDF, la pérdida de entrenamiento cae casi a cero en cinco épocas, mientras que la macro-F1 de validación alcanza su máximo en la tercera y luego baja. La red memoriza los documentos de entrenamiento con sus decenas de miles de entradas, es decir, sobreajusta. Con los vectores densos el aprendizaje es más lento y estable, y la mejor época llega entre la 17 y la 19.
+
 ### 4.3. Fine-tuning de un Transformer (Hugging Face)
-<!-- Modelo, épocas, lr, batch, longitud máxima, hardware (Colab GPU), tiempo.
-     Diferencia con §3.4: aquí se actualizan los pesos. -->
+
+A diferencia de §3.4, aquí se actualizan todos los pesos de `roberta-base` con las etiquetas del problema. Se añade una capa de clasificación de 39 clases y se entrena con un bucle propio en PyTorch (`src/cordis/finetune.py`), escrito así para que cada paso sea explícito. Se usa entropía cruzada ponderada por clase, AdamW con tasa de aprendizaje 2·10⁻⁵ y *weight decay* 0,01, calentamiento lineal durante el 6 % de los pasos y decaimiento lineal hasta cero, lotes de 8 resúmenes con acumulación de gradiente (lote efectivo de 32), precisión mixta bf16 y recorte del gradiente a norma 1. Los resúmenes se truncan a 512 tokens, lo que solo afecta a 26 documentos. Se conserva la época con mejor macro-F1 en validación. Todo se ejecuta en local, en una GPU RTX 5050 de portátil con 8 GB.
+
+![Curvas del fine-tuning](figures/finetune_curves.png)
+
+| Época | Ronda 1 (4 épocas) | Ronda 2 (6 épocas) |
+|---|---:|---:|
+| 1 | 0,331 | 0,330 |
+| 2 | 0,374 | 0,373 |
+| 3 | 0,423 | 0,427 |
+| 4 | 0,437 | 0,446 |
+| 5 | — | 0,449 |
+| 6 | — | **0,458** |
+| Tiempo | 28,8 min | 43,3 min |
+
+*Macro-F1 en validación por época.*
+
+En la primera ronda (4 épocas) la mejor época fue la última y la curva seguía subiendo, así que se repitió con 6 épocas. La época 4 no da lo mismo en las dos rondas porque la tasa de aprendizaje decae linealmente hasta cero al final del entrenamiento, y con 6 épocas en la cuarta todavía es más alta. En la segunda ronda la mejor vuelve a ser la última (0,458), y la macro-F1 de validación seguía subiendo, aunque cada vez menos (+0,018, +0,004 y +0,009 en las tres últimas épocas). Que la mejor sea la última no basta por sí solo para concluir que faltan épocas, porque con este calendario la tasa de aprendizaje es mínima al final y el modelo se asienta en las últimas épocas sea cual sea su número. Aun así, no puede descartarse que más épocas mejorasen algo el resultado. Se paró en 6 por coste, ya que otra ronda de 8 épocas supondría casi una hora más de GPU. Es una limitación consciente del estudio.
+
 ### 4.4. Selección de hiperparámetros
-<!-- Tabla por modelo: hiperparámetros, rango explorado, valor elegido.
-     Criterio de selección (macro-F1 en validación). El test solo se usa al final. -->
+
+La búsqueda se hizo en dos rondas. En la primera, varios óptimos quedaron en el extremo de la rejilla: la SVM sobre TF-IDF en el valor más alto de `C` probado y los modelos sobre RoBERTa en los más bajos, y las redes sobre vectores densos en la capa oculta más grande. Cuando el mejor valor es un extremo no se sabe si más allá había uno mejor, así que en la segunda ronda se desplazaron las rejillas hacia esos extremos. También se quitaron valores que siempre eran peores y además los más lentos (la SVM sobre RoBERTa con `C = 1` tardaba 20 minutos por ajuste). Los resultados de ambas rondas están en `results/*_ronda1.*` y en los ficheros sin sufijo.
+
+| Modelo | Hiperparámetro | Valores explorados (ronda 1 → ronda 2) |
+|---|---|---|
+| TF-IDF | `max_df` · n-gramas | 0,1 · 0,25 · 0,5 · {1}, {1, 2} |
+| SVM sobre TF-IDF | `C` | 0,03 · 0,1 · 0,3 · 1 → 0,1 · 0,3 · 1 · 3 |
+| Logística sobre TF-IDF | `C` | 1 · 3 · 10 · 30 → 1 · 3 · 10 |
+| SVM sobre vectores densos | `C` | 0,001 · 0,01 · 0,1 · 1 → 0,0001 · 0,001 · 0,01 · 0,1 |
+| Logística sobre vectores densos | `C` | 0,01 · 0,1 · 1 · 10 → 0,001 · 0,01 · 0,1 · 1 |
+| Todos los anteriores | `class_weight` | ninguno · balanced |
+| Red | capas ocultas | (256), (512) → (256), (512), (1024), (512, 256) |
+| Red | dropout · pérdida ponderada | 0,2 · 0,5 · sí, no |
+
+Sumando las dos rondas se evaluaron 276 combinaciones de scikit-learn y 96 configuraciones de red. Solo la segunda ronda (132 combinaciones y 64 redes) supuso 177 minutos de CPU, unos 17 minutos de reloj con 12 procesos, y unos 9 minutos de GPU. Las 32 configuraciones de red que se repitieron en las dos rondas dieron exactamente la misma macro-F1, lo que indica que el entrenamiento es reproducible en el mismo entorno.
+
+Mejor configuración de cada representación y modelo (macro-F1 y accuracy en **validación**):
+
+| Representación | Modelo | Configuración elegida | Macro-F1 | Accuracy |
+|---|---|---|---:|---:|
+| Texto original | RoBERTa con fine-tuning | 6 épocas, lr 2·10⁻⁵ | **0,458** | 0,546 |
+| TF-IDF (`max_df` 0,25, bigramas) | SVM lineal | `C` = 1, balanced | 0,439 | 0,538 |
+| TF-IDF (`max_df` 0,1, unigramas) | Regresión logística | `C` = 3, balanced | 0,416 | 0,505 |
+| TF-IDF (`max_df` 0,25, bigramas) | Red | 1024, dropout 0,5, ponderada | 0,393 | 0,498 |
+| Word2Vec (media TF-IDF) | Red | 1024, dropout 0,5, ponderada | 0,341 | 0,433 |
+| RoBERTa congelado | Red | 512, dropout 0,2, ponderada | 0,339 | 0,417 |
+| Word2Vec (media) | Red | 512, dropout 0,2, ponderada | 0,331 | 0,426 |
+| Word2Vec (media) | Regresión logística | `C` = 0,1 | 0,315 | 0,462 |
+| Word2Vec (media TF-IDF) | Regresión logística | `C` = 1 | 0,312 | 0,456 |
+| RoBERTa congelado | Regresión logística | `C` = 0,01 | 0,312 | 0,456 |
+| Word2Vec (media) | SVM lineal | `C` = 0,1 | 0,309 | 0,467 |
+| RoBERTa congelado | SVM lineal | `C` = 0,0001, balanced | 0,304 | 0,413 |
+| Word2Vec (media TF-IDF) | SVM lineal | `C` = 0,1 | 0,303 | 0,467 |
+
+Lo que muestra la selección:
+
+- **El fine-tuning es el mejor sistema en validación** (0,458), seguido muy de cerca por TF-IDF con SVM (0,439). Ajustar los pesos de RoBERTa mejora unos 12 puntos respecto a usarlo congelado (0,339 con la mejor red).
+- **Entre las representaciones fijas, TF-IDF es claramente la mejor**, más de diez puntos por encima de Word2Vec y de RoBERTa congelado, que quedan prácticamente empatados. Los términos técnicos concretos (*qubit*, *melanoma*, *barley*) identifican la disciplina casi por sí solos, y TF-IDF los conserva tal cual, mientras que las representaciones densas los diluyen en una media de cientos de palabras.
+- **La ponderación por clase es decisiva con TF-IDF** (la SVM pasa de 0,366 a 0,439), pero no ayuda a los modelos lineales sobre vectores densos.
+- **Los bigramas mejoran la SVM** (de 0,413 a 0,439) pero no la regresión logística. El valor de `max_df` apenas influye.
+- **La red no supera a la SVM con TF-IDF**, porque sobreajusta (§4.2). **Con los vectores densos sí mejora a los modelos lineales**, en unos 2–3 puntos, porque combina de forma no lineal unas características que por separado discriminan poco.
+- **Ampliar la red no compensa.** Pasar de 512 a 1024 neuronas mejora la macro-F1 como mucho 0,006 (y con RoBERTa la empeora), y añadir una segunda capa oculta empeora en todas las representaciones.
+
+Estas diferencias son de validación. Su significancia se valora en test con intervalos de confianza (§5).
 
 ## 5. Resultados
 
+Todos los resultados de esta sección se obtienen con `scripts/09_evaluate.py`. El script reentrena cada combinación con la configuración elegida en validación (§4.4), predice el test una única vez y calcula los intervalos de confianza. El fine-tuning no se repite, porque sus probabilidades sobre validación y test ya se guardaron al entrenarlo (§4.3).
+
 ### 5.1. Comparativa representaciones × modelos (nivel 2)
-<!-- Tabla: accuracy, macro-F1, weighted-F1 (+ IC) para cada combinación y para el baseline.
-     Justificar las métricas (desbalance → macro-F1). Desglose por clase (tabla/figura). -->
+
+**Métricas.** La métrica principal es la **macro-F1**, la media de la F1 de las 39 clases, que da el mismo peso a todas. Con un desbalance de 520 a 1 proyectos en test (§2.2), la accuracy y la F1 ponderada las dominan las clases grandes, y un modelo que ignorase las pequeñas apenas lo notaría. Se dan también la accuracy, por ser la más fácil de interpretar, y la F1 ponderada, que promedia la F1 de cada clase según su tamaño. Como referencia mínima se incluye un clasificador que predice siempre la clase mayoritaria (*biological sciences*).
+
+![Comparativa en test](figures/test_comparison.png)
+
+| Representación | Modelo | Macro-F1 val. | **Macro-F1 test** (IC 95 %) | Accuracy test (IC 95 %) | F1 ponderada |
+|---|---|---:|---:|---:|---:|
+| Texto original | RoBERTa con fine-tuning | 0,458 | **0,434** (0,411–0,461) | **0,553** (0,539–0,567) | **0,556** |
+| TF-IDF | SVM lineal | 0,439 | 0,399 (0,380–0,425) | 0,544 (0,531–0,558) | 0,541 |
+| TF-IDF | Regresión logística | 0,416 | 0,383 (0,363–0,409) | 0,508 (0,494–0,521) | 0,512 |
+| TF-IDF | Red | 0,393 | 0,372 (0,355–0,395) | 0,504 (0,491–0,518) | 0,510 |
+| Word2Vec (media TF-IDF) | Red | 0,341 | 0,321 (0,305–0,335) | 0,428 (0,414–0,441) | 0,440 |
+| Word2Vec (media) | Red | 0,331 | 0,314 (0,297–0,327) | 0,424 (0,409–0,437) | 0,436 |
+| Word2Vec (media TF-IDF) | Regresión logística | 0,312 | 0,314 (0,295–0,334) | 0,454 (0,441–0,468) | 0,448 |
+| Word2Vec (media) | SVM lineal | 0,309 | 0,309 (0,292–0,333) | 0,476 (0,463–0,490) | 0,462 |
+| Word2Vec (media TF-IDF) | SVM lineal | 0,303 | 0,307 (0,290–0,331) | 0,468 (0,454–0,482) | 0,454 |
+| Word2Vec (media) | Regresión logística | 0,315 | 0,306 (0,288–0,329) | 0,456 (0,443–0,469) | 0,446 |
+| RoBERTa congelado | Regresión logística | 0,312 | 0,302 (0,284–0,324) | 0,458 (0,445–0,472) | 0,449 |
+| RoBERTa congelado | SVM lineal | 0,304 | 0,297 (0,283–0,310) | 0,415 (0,401–0,428) | 0,427 |
+| RoBERTa congelado | Red | 0,339 | 0,297 (0,281–0,314) | 0,419 (0,405–0,433) | 0,426 |
+| — | Clase mayoritaria | 0,005 | 0,005 | 0,108 | 0,021 |
+
+- **El fine-tuning es también el mejor sistema en test**, con 0,434 de macro-F1 y 0,553 de accuracy. Le sigue TF-IDF con SVM (0,399), que es el mejor de los sistemas que no ajustan un Transformer y se entrena en segundos en CPU.
+- **Los cuatro primeros mantienen el orden de validación.** Casi todos los sistemas bajan entre 0,02 y 0,04 de validación a test. Es lo esperable, porque la configuración elegida es la que mejor funcionó en validación y eso la sobrestima un poco. Bajan más los sistemas en los que se exploraron más combinaciones (SVM y logística sobre TF-IDF, con `max_df`, n-gramas, `C` y ponderación), y casi nada los lineales sobre Word2Vec.
+- **Las representaciones densas fijas no se distinguen entre sí.** Las nueve combinaciones de Word2Vec y RoBERTa congelado quedan entre 0,297 y 0,321, con intervalos que se solapan casi por completo. La ventaja de la red sobre los modelos lineales que se vio en validación con estas representaciones se reduce en test a menos de 0,015, por debajo del umbral de §5.3.
+- **Accuracy y macro-F1 no ordenan igual.** Con Word2Vec, la SVM sin ponderar tiene más accuracy (0,476) que la red ponderada (0,428), pero menos macro-F1. La ponderación por clase sacrifica aciertos en las clases grandes a cambio de reconocer las pequeñas, que es justo lo que premia la macro-F1.
+
+**Desglose por clase.** La figura muestra la F1 en test de cada clase con el sistema de referencia, coloreada por su área de nivel 1 (tabla completa en `results/per_class_f1.csv`).
+
+![F1 por clase](figures/per_class_f1.png)
+
+- **La F1 depende sobre todo del tamaño de la clase** (correlación de Spearman 0,83 con el número de proyectos en test). Las 20 clases con 50 o más proyectos en test tienen una F1 media de 0,55, y las 19 restantes de 0,31.
+- **Las tres clases con F1 nula son las más pequeñas** (*other medical sciences*, *environmental biotechnology* y *media and communications*, con 1, 5 y 6 proyectos en test). Con tan pocos ejemplos, su F1 depende de uno o dos aciertos, y aun así cada una pesa lo mismo que *biological sciences* en la macro-F1. Esa es buena parte de la anchura de los intervalos.
+- **Por áreas**, las ciencias naturales son las mejor clasificadas (F1 media 0,57) y las ciencias agrícolas las peores (0,35). Las clases «cajón de sastre» (*other humanities*, *other engineering and technologies*) quedan por debajo de la media de su área, como cabe esperar de categorías sin un vocabulario propio.
+- **Las clases pequeñas tienden a predecirse de más.** *Medical engineering* tiene una exhaustividad de 0,68 pero una precisión de 0,28. Es el efecto de ponderar la pérdida por clase, que empuja al modelo hacia las clases poco frecuentes.
+
 ### 5.2. Nivel 1 (6 clases): ¿cambia el ranking?
+
+Para cada representación se toma la mejor combinación de nivel 2 y se reentrena con la etiqueta de nivel 1, con los mismos hiperparámetros. El fine-tuning es la excepción. Repetirlo costaría otros 43 minutos de GPU, así que su resultado de nivel 1 se obtiene sustituyendo cada predicción de nivel 2 por su área de nivel 1. Para comparar, la última columna aplica esa misma sustitución a los demás sistemas.
+
+![Nivel 1 frente a nivel 2](figures/level1_vs_level2.png)
+
+| Representación | Sistema | Macro-F1 nivel 2 | **Macro-F1 nivel 1** (IC 95 %) | Nivel 1 a partir del nivel 2 |
+|---|---|---:|---:|---:|
+| RoBERTa con fine-tuning | Fine-tuning | 0,434 | **0,671** (0,651–0,689) | 0,671 |
+| TF-IDF | SVM lineal | 0,399 | 0,649 (0,628–0,668) | 0,662 |
+| Word2Vec (media TF-IDF) | Red | 0,321 | 0,582 (0,564–0,599) | 0,576 |
+| RoBERTa congelado | Red | 0,297 | 0,569 (0,548–0,586) | 0,574 |
+
+- **El ranking no cambia.** El orden es el mismo en los dos niveles, y TF-IDF sigue más de 6 puntos por delante de las representaciones densas fijas.
+- **Con seis clases, la ventaja del fine-tuning sobre TF-IDF se diluye.** La diferencia baja a 0,022, por debajo del umbral de §5.3, y los intervalos se solapan casi por completo. A nivel 1 no puede afirmarse que el fine-tuning sea mejor.
+- **Entrenar directamente con la etiqueta de nivel 1 no aporta nada.** Agrupar las predicciones de nivel 2 da resultados equivalentes (diferencias de 0,013 como mucho, dentro del ruido). Un modelo de nivel 2 ya resuelve el nivel 1, porque al aprender a distinguir 39 disciplinas aprende también las 6 áreas que las agrupan.
+- **La macro-F1 sube entre 24 y 27 puntos** al pasar a nivel 1. Buena parte de los errores de nivel 2 se cometen entre disciplinas de la misma área, y desaparecen al agruparlas (§5.4).
+
 ### 5.3. Incertidumbre del test y significancia
-<!-- Cuánto debe valer una diferencia para ser significativa (p. ej. bootstrap sobre test,
-     IC 95 % ≈ ±1,4 pp en accuracy con n=4.800) y aplicar ese criterio a las conclusiones. -->
+
+**Intervalos de confianza.** Se generan 1.000 muestras *bootstrap* del test (4.800 proyectos extraídos con reemplazo) y se calcula la métrica en cada una. El intervalo al 95 % va del percentil 2,5 al 97,5. Con este tamaño de test, el semiancho típico del intervalo es de **±0,020 en macro-F1** y de ±1,4 puntos en accuracy.
+
+**Comparaciones pareadas.** Dos sistemas evaluados sobre los mismos proyectos no son independientes, así que comparar sus intervalos por separado es demasiado conservador. Para cada sistema se calcula la diferencia de macro-F1 con el sistema de referencia **en cada una de las mismas muestras bootstrap**, y la diferencia se considera significativa si su intervalo al 95 % no contiene el cero. El semiancho típico de una diferencia pareada es de **±0,025**, y ese es el criterio práctico de todo el análisis. Diferencias de macro-F1 menores de unos 0,025 entre dos sistemas no se consideran concluyentes.
+
+El sistema de referencia es el mejor **en validación** (el fine-tuning), elegido antes de mirar el test. Elegir como referencia el mejor en test sesgaría la comparación a su favor.
+
+| Sistema | Diferencia de macro-F1 con el fine-tuning (IC 95 %) | ¿Significativa? |
+|---|---:|:---:|
+| TF-IDF + SVM lineal | −0,035 (−0,058 a −0,010) | Sí |
+| TF-IDF + Regresión logística | −0,051 (−0,073 a −0,029) | Sí |
+| TF-IDF + Red | −0,062 (−0,086 a −0,038) | Sí |
+| Word2Vec (media TF-IDF) + Red | −0,114 (−0,142 a −0,092) | Sí |
+| RoBERTa congelado + Regresión logística | −0,132 (−0,158 a −0,105) | Sí |
+| RoBERTa congelado + Red | −0,137 (−0,165 a −0,114) | Sí |
+| Clase mayoritaria | −0,429 (−0,456 a −0,406) | Sí |
+
+Las 13 comparaciones están en `results/test_significance.csv`, y en todas el fine-tuning es significativamente mejor. Aplicando el criterio a las conclusiones:
+
+- **Fine-tuning frente a TF-IDF con SVM.** La ventaja es real pero modesta. El extremo del intervalo (−0,010) está cerca de cero y no se ha corregido por comparaciones múltiples, así que conviene leerla con prudencia.
+- **Ajustar el Transformer frente a usarlo congelado.** La diferencia (0,137) es seis veces el umbral. Es la conclusión más sólida del trabajo.
+- **TF-IDF frente a las representaciones densas fijas.** La diferencia (más de 0,05 con cualquier modelo) supera ampliamente el umbral.
+- **Dentro de las representaciones densas fijas y entre los modelos de TF-IDF.** Las diferencias (0,024 como mucho entre las densas, 0,016 entre SVM y logística sobre TF-IDF) quedan por debajo del umbral, así que no se puede decir cuál es mejor.
+
 ### 5.4. Análisis de errores
-<!-- Matriz de confusión de la mejor configuración (figura).
-     ¿Confusiones entre hermanas (mismo nivel 1) o entre categorías no relacionadas? (cifra)
-     % de errores en los que la clase predicha es una de las categorías descartadas del
-     proyecto (all_l2) → ambigüedad de la etiqueta vs. fallo real del modelo. -->
+
+La matriz de confusión del sistema de referencia, normalizada por filas y con las clases agrupadas por su área de nivel 1, muestra que los errores se concentran en los bloques de la diagonal.
+
+![Matriz de confusión](figures/confusion_matrix.png)
+
+Las confusiones más frecuentes (`results/top_confusions.csv`) son pares de disciplinas que se solapan de forma natural. Destacan *basic medicine* y *clinical medicine* en los dos sentidos, *chemical sciences* con *physical sciences*, y *computer and information sciences* con *electrical engineering*. La más frecuente de todas, *biological sciences* predicha como *basic medicine* (43 proyectos), cruza de área pero no de tema, porque la frontera entre biología y biomedicina es difusa.
+
+Para separar los errores del modelo de los que provienen de la propia etiqueta, cada error se clasifica de dos formas.
+
+| Errores del fine-tuning en test (2.147 de 4.800) | % de los errores |
+|---|---:|
+| La clase predicha es **hermana** de la real (misma área de nivel 1) | **36,0** |
+| … lo que cabría esperar si el error se repartiera al azar entre las otras 38 clases | 16,4 |
+| La clase predicha es **otra de las categorías que tenía el proyecto** (descartada al construir la etiqueta, §1.1) | **51,2** |
+| Hermana o categoría del proyecto | 67,5 |
+
+- **Los errores entre hermanas son más del doble de lo que daría el azar.** El modelo ha aprendido la estructura de la taxonomía aunque no la ha visto nunca, y cuando falla suele quedarse en el área correcta.
+- **Más de la mitad de los errores coinciden con otra categoría del proyecto.** En el 51,2 % de los errores el modelo predice una disciplina que el proyecto también tiene, pero que no fue la elegida como etiqueta. Respecto a la etiqueta de referencia siguen siendo errores, pero muestran el coste de reducir cada proyecto a una sola etiqueta. Si se diera por buena cualquiera de las categorías del proyecto, la accuracy pasaría de 0,553 a **0,782**. Esta cifra no sustituye a la evaluación principal, solo sirve para estimar cuánto del error se debe a las etiquetas descartadas.
+- **El patrón es el mismo en todos los sistemas.** Los 13 tienen entre un 34 % y un 36 % de errores entre hermanas y entre un 41 % y un 54 % de errores en categorías del proyecto (`results/error_analysis.json`). TF-IDF con SVM llega incluso a una accuracy algo mayor que el fine-tuning (0,788) cuando se acepta cualquier categoría del proyecto. Sus errores se concentran todavía más en categorías del proyecto, aunque acierte menos la etiqueta elegida.
+
+Este análisis confirma el techo anticipado en §1.1. Dos de cada tres proyectos pertenecen a más de una disciplina, y elegir una sola es en parte arbitrario. Una parte del margen de mejora no está en el modelo sino en la formulación del problema, por ejemplo tratándolo como clasificación multietiqueta.
 
 ## 6. Extensión
 
@@ -293,19 +484,32 @@ pip install -e .
 Los datos **no** están en el repositorio. Copia `projects.xlsx` y `SciVocCodes.xlsx`
 en `data/raw/` (o define la variable de entorno `CORDIS_DATA_DIR` con su ruta).
 
-| Paso | Script | Salida |
-|---|---|---|
-| 0 | `python scripts/00_check_env.py` | comprueba entorno y datos |
-| 1 | `python scripts/01_prepare_data.py` | `data/processed/dataset.parquet` |
-| 2 | `python scripts/02_eda.py` | `figures/eda_*.png`, `results/eda_*` |
+Para usar la GPU (NVIDIA) en los pasos 5, 7 y 8, instala torch con CUDA **antes** de `requirements.txt`:
+
+```bash
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
+```
+
+| Paso | Script | Qué hace | Salida principal | Tiempo* |
+|---|---|---|---|---:|
+| 0 | `python scripts/00_check_env.py` | Comprueba versiones, GPU y datos | — | segundos |
+| 1 | `python scripts/01_prepare_data.py` | Etiqueta de nivel 2 y 1, partición | `data/processed/dataset.parquet`, `results/labels_*`, `results/split_sizes.csv` | breve |
+| 2 | `python scripts/02_eda.py` | Análisis exploratorio | `figures/eda_*.png`, `results/eda_*` | breve |
+| 3 | `python scripts/03_preprocess.py --n-process 8` | Lematización con spaCy | `data/processed/tokens.parquet` | 2 min |
+| 4 | `python scripts/04_representations.py` | TF-IDF y Word2Vec (solo train) | `data/processed/w2v*` | 3 min |
+| 5 | `python scripts/05_contextual_embeddings.py` | RoBERTa congelado | `data/processed/emb_roberta-base.npy` | 2 min (GPU) |
+| 6 | `python scripts/06_select_sklearn.py --n-jobs 12` | Búsqueda de hiperparámetros de scikit-learn | `results/sklearn_*` | 17 min |
+| 7 | `python scripts/07_train_mlp.py` | Búsqueda de la red en PyTorch | `results/mlp_*`, `figures/mlp_learning_curves.png` | 9 min (GPU) |
+| 8 | `python scripts/08_finetune.py --epochs 6` | Fine-tuning de roberta-base | `data/processed/finetune_probs_{val,test}.npy`, `results/finetune_*` | 43 min (GPU) |
+| 9 | `python scripts/09_evaluate.py` | Evaluación en test, nivel 1 y errores | `results/test_*`, `results/level1_results.csv`, `results/error_analysis.json`, 4 figuras | 5 min |
+
+\* Medido en un portátil con 16 hilos de CPU y una GPU RTX 5050 de 8 GB.
 
 Estructura del repositorio:
 
 ```
-src/cordis/      código reutilizable (config, datos, features, modelos, evaluación)
+src/cordis/      código reutilizable (config, datos, features, modelos, redes, fine-tuning, evaluación)
 scripts/         pasos del pipeline, numerados en orden de ejecución
-notebooks/       análisis exploratorio y figuras
-colab/           notebook de fine-tuning (GPU de Google Colab)
 figures/         figuras que se enlazan en este README
 results/         tablas de resultados (csv/json)
 data/            datos locales (ignorados por git)
