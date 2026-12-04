@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -134,6 +135,27 @@ def add_labels(
     df["label_l1_name"] = df["label_l1"].map(lambda c: tax.name.get(c) if pd.notna(c) else None)
     return df
 
+
+
+def majority_label_change(df: pd.DataFrame, tax: Taxonomy) -> tuple[float, float]:
+    """Fracción de etiquetas (nivel 2, nivel 1) que cambiarían con la regla de la mayoría.
+
+    En lugar del primer término válido, se toma la categoría más repetida entre
+    los ancestros de los términos del proyecto. En caso de empate gana la que
+    aparece antes en la lista, así que solo cuentan los cambios reales.
+    df debe contener euroSciVocCode, label_l2 y label_l1, y solo proyectos con
+    etiqueta válida. Cuantifica lo arbitrario de quedarse con una sola etiqueta.
+    """
+    codes = df["euroSciVocCode"].map(_parse_list)
+    l2 = codes.map(lambda lst: [tax.level2(c) for c in lst if tax.level2(c) is not None])
+    l1 = l2.map(lambda lst: [tax.level1(c) for c in lst])
+
+    def most_common(lst: list[int]) -> int:
+        return Counter(lst).most_common(1)[0][0]
+
+    change_l2 = (l2.map(most_common) != df["label_l2"].astype(int)).mean()
+    change_l1 = (l1.map(most_common) != df["label_l1"].astype(int)).mean()
+    return float(change_l2), float(change_l1)
 
 def add_metadata(df: pd.DataFrame) -> pd.DataFrame:
     """Variables derivadas de los metadatos (EDA y extensión 'qué aporta el texto')."""

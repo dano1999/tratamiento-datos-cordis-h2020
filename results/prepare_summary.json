@@ -3,6 +3,10 @@
   "n_total": 35378,
   "n_kept": 31982,
   "pct_kept": 90.4,
+  "pct_single_l2": 32.2,
+  "pct_single_l1": 47.2,
+  "pct_majority_change_l2": 12.1,
+  "pct_majority_change_l1": 11.5,
   "splits": {
     "train": 22387,
     "val": 4795,
