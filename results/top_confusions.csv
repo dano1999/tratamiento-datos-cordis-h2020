@@ -1,0 +1,16 @@
+real,predicha,n,pct_de_la_clase_real,hermanas
+biological sciences,basic medicine,43,8.3,False
+biological sciences,clinical medicine,30,5.8,False
+basic medicine,clinical medicine,29,10.1,True
+computer and information sciences,"electrical engineering, electronic engineering, information engineering",28,6.4,False
+biological sciences,earth and related environmental sciences,26,5.0,True
+clinical medicine,basic medicine,26,9.2,True
+"electrical engineering, electronic engineering, information engineering",computer and information sciences,23,8.0,False
+computer and information sciences,economics and business,22,5.0,False
+chemical sciences,physical sciences,21,8.9,True
+biological sciences,computer and information sciences,18,3.5,True
+biological sciences,physical sciences,17,3.3,True
+economics and business,computer and information sciences,16,5.6,False
+biological sciences,health sciences,16,3.1,False
+computer and information sciences,mathematics,16,3.7,True
+basic medicine,health sciences,16,5.6,True

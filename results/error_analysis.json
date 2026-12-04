@@ -1,0 +1,125 @@
+{
+  "reference_system": "RoBERTa + fine-tuning",
+  "n_boot": 1000,
+  "median_ci_half_width_macro_f1": 0.02,
+  "median_ci_half_width_paired_diff": 0.0252,
+  "errors": {
+    "RoBERTa congelado + SVM lineal": {
+      "n_test": 4800,
+      "n_errors": 2810,
+      "pct_errors_sibling": 34.7,
+      "pct_errors_sibling_if_random": 16.4,
+      "pct_errors_in_discarded_labels": 44.9,
+      "pct_errors_sibling_or_discarded": 62.6,
+      "accuracy_counting_any_label": 0.6773
+    },
+    "RoBERTa congelado + Regresión logística": {
+      "n_test": 4800,
+      "n_errors": 2602,
+      "pct_errors_sibling": 36.0,
+      "pct_errors_sibling_if_random": 16.6,
+      "pct_errors_in_discarded_labels": 47.5,
+      "pct_errors_sibling_or_discarded": 65.2,
+      "accuracy_counting_any_label": 0.7152
+    },
+    "TF-IDF + SVM lineal": {
+      "n_test": 4800,
+      "n_errors": 2187,
+      "pct_errors_sibling": 35.2,
+      "pct_errors_sibling_if_random": 16.6,
+      "pct_errors_in_discarded_labels": 53.5,
+      "pct_errors_sibling_or_discarded": 68.5,
+      "accuracy_counting_any_label": 0.7881
+    },
+    "TF-IDF + Regresión logística": {
+      "n_test": 4800,
+      "n_errors": 2362,
+      "pct_errors_sibling": 34.8,
+      "pct_errors_sibling_if_random": 16.5,
+      "pct_errors_in_discarded_labels": 53.0,
+      "pct_errors_sibling_or_discarded": 68.7,
+      "accuracy_counting_any_label": 0.7688
+    },
+    "Word2Vec (media) + SVM lineal": {
+      "n_test": 4800,
+      "n_errors": 2516,
+      "pct_errors_sibling": 35.7,
+      "pct_errors_sibling_if_random": 16.6,
+      "pct_errors_in_discarded_labels": 49.8,
+      "pct_errors_sibling_or_discarded": 66.5,
+      "accuracy_counting_any_label": 0.7369
+    },
+    "Word2Vec (media) + Regresión logística": {
+      "n_test": 4800,
+      "n_errors": 2612,
+      "pct_errors_sibling": 35.6,
+      "pct_errors_sibling_if_random": 16.4,
+      "pct_errors_in_discarded_labels": 47.9,
+      "pct_errors_sibling_or_discarded": 64.8,
+      "accuracy_counting_any_label": 0.7165
+    },
+    "Word2Vec (media TF-IDF) + SVM lineal": {
+      "n_test": 4800,
+      "n_errors": 2556,
+      "pct_errors_sibling": 35.1,
+      "pct_errors_sibling_if_random": 16.7,
+      "pct_errors_in_discarded_labels": 48.9,
+      "pct_errors_sibling_or_discarded": 65.7,
+      "accuracy_counting_any_label": 0.7277
+    },
+    "Word2Vec (media TF-IDF) + Regresión logística": {
+      "n_test": 4800,
+      "n_errors": 2620,
+      "pct_errors_sibling": 35.7,
+      "pct_errors_sibling_if_random": 16.5,
+      "pct_errors_in_discarded_labels": 46.4,
+      "pct_errors_sibling_or_discarded": 64.2,
+      "accuracy_counting_any_label": 0.7075
+    },
+    "TF-IDF + Red (PyTorch)": {
+      "n_test": 4800,
+      "n_errors": 2380,
+      "pct_errors_sibling": 36.4,
+      "pct_errors_sibling_if_random": 16.6,
+      "pct_errors_in_discarded_labels": 51.3,
+      "pct_errors_sibling_or_discarded": 68.2,
+      "accuracy_counting_any_label": 0.7588
+    },
+    "Word2Vec (media) + Red (PyTorch)": {
+      "n_test": 4800,
+      "n_errors": 2767,
+      "pct_errors_sibling": 35.5,
+      "pct_errors_sibling_if_random": 16.4,
+      "pct_errors_in_discarded_labels": 43.2,
+      "pct_errors_sibling_or_discarded": 62.5,
+      "accuracy_counting_any_label": 0.6723
+    },
+    "Word2Vec (media TF-IDF) + Red (PyTorch)": {
+      "n_test": 4800,
+      "n_errors": 2748,
+      "pct_errors_sibling": 34.1,
+      "pct_errors_sibling_if_random": 16.4,
+      "pct_errors_in_discarded_labels": 43.7,
+      "pct_errors_sibling_or_discarded": 62.3,
+      "accuracy_counting_any_label": 0.6779
+    },
+    "RoBERTa congelado + Red (PyTorch)": {
+      "n_test": 4800,
+      "n_errors": 2788,
+      "pct_errors_sibling": 35.1,
+      "pct_errors_sibling_if_random": 16.3,
+      "pct_errors_in_discarded_labels": 41.2,
+      "pct_errors_sibling_or_discarded": 60.9,
+      "accuracy_counting_any_label": 0.6587
+    },
+    "RoBERTa + fine-tuning": {
+      "n_test": 4800,
+      "n_errors": 2147,
+      "pct_errors_sibling": 36.0,
+      "pct_errors_sibling_if_random": 16.4,
+      "pct_errors_in_discarded_labels": 51.2,
+      "pct_errors_sibling_or_discarded": 67.5,
+      "accuracy_counting_any_label": 0.7817
+    }
+  }
+}

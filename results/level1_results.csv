@@ -1,0 +1,5 @@
+group,system,l2,l2_lo,l2_hi,l1,l1_lo,l1_hi,l1_from_l2_predictions
+RoBERTa congelado,RoBERTa congelado + Red (PyTorch),0.297,0.281,0.3135,0.5691,0.5479,0.5864,0.5742
+TF-IDF,TF-IDF + SVM lineal,0.3993,0.3799,0.4245,0.6489,0.6279,0.668,0.6618
+Word2Vec,Word2Vec (media TF-IDF) + Red (PyTorch),0.3206,0.3048,0.3348,0.582,0.564,0.599,0.5764
+RoBERTa fine-tuning,RoBERTa + fine-tuning,0.4342,0.4109,0.4614,0.6706,0.6506,0.6891,0.6706

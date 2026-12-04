@@ -1,0 +1,40 @@
+class,l1,support,precision,recall,f1
+medical biotechnology,medical and health sciences,106,0.6094,0.7358,0.6667
+social geography,social sciences,172,0.578,0.7326,0.6462
+physical sciences,natural sciences,393,0.6695,0.6031,0.6345
+basic medicine,medical and health sciences,287,0.6104,0.6551,0.6319
+clinical medicine,medical and health sciences,283,0.6048,0.6219,0.6132
+materials engineering,engineering and technology,143,0.6014,0.6224,0.6117
+biological sciences,natural sciences,520,0.7205,0.5058,0.5944
+mathematics,natural sciences,139,0.5506,0.6259,0.5859
+economics and business,social sciences,284,0.6206,0.5528,0.5847
+environmental engineering,engineering and technology,305,0.5705,0.5836,0.577
+"philosophy, ethics and religion",humanities,35,0.48,0.6857,0.5647
+chemical sciences,natural sciences,237,0.6041,0.5021,0.5484
+"electrical engineering, electronic engineering, information engineering",engineering and technology,286,0.5857,0.514,0.5475
+computer and information sciences,natural sciences,438,0.6272,0.484,0.5464
+political sciences,social sciences,127,0.5246,0.5039,0.5141
+arts,humanities,29,0.4286,0.6207,0.507
+earth and related environmental sciences,natural sciences,153,0.449,0.5752,0.5043
+health sciences,medical and health sciences,92,0.4074,0.5978,0.4846
+languages and literature,humanities,47,0.46,0.4894,0.4742
+sociology,social sciences,211,0.5263,0.4265,0.4712
+chemical engineering,engineering and technology,20,0.375,0.6,0.4615
+psychology,social sciences,43,0.4151,0.5116,0.4583
+nanotechnology,engineering and technology,38,0.3289,0.6579,0.4386
+history and archaeology,humanities,51,0.375,0.4706,0.4174
+medical engineering,engineering and technology,19,0.2826,0.6842,0.4
+animal and dairy science,agricultural sciences,20,0.36,0.45,0.4
+law,social sciences,22,0.3235,0.5,0.3929
+"agriculture, forestry, and fisheries",agricultural sciences,69,0.3444,0.4493,0.3899
+mechanical engineering,engineering and technology,85,0.3491,0.4353,0.3874
+other engineering and technologies,engineering and technology,33,0.3333,0.4545,0.3846
+agricultural biotechnology,agricultural sciences,5,0.3333,0.4,0.3636
+civil engineering,engineering and technology,47,0.284,0.4894,0.3594
+educational sciences,social sciences,21,0.3,0.2857,0.2927
+veterinary sciences,agricultural sciences,4,0.25,0.25,0.25
+industrial biotechnology,engineering and technology,14,0.1111,0.1429,0.125
+other humanities,humanities,10,0.1111,0.1,0.1053
+other medical sciences,medical and health sciences,1,0.0,0.0,0.0
+environmental biotechnology,engineering and technology,5,0.0,0.0,0.0
+media and communications,social sciences,6,0.0,0.0,0.0

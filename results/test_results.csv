@@ -1,0 +1,15 @@
+system,macro_f1,macro_f1_lo,macro_f1_hi,accuracy,accuracy_lo,accuracy_hi,label,val_macro_f1,test_weighted_f1
+finetune|finetune,0.4342,0.4109,0.4614,0.5527,0.5385,0.5669,RoBERTa + fine-tuning,0.4581,0.5557
+tfidf|linsvc,0.3993,0.3799,0.4245,0.5444,0.5308,0.5583,TF-IDF + SVM lineal,0.4392,0.5413
+tfidf|logreg,0.3833,0.3629,0.4091,0.5079,0.4935,0.521,TF-IDF + Regresión logística,0.4163,0.5117
+tfidf|mlp,0.3725,0.355,0.3947,0.5042,0.4912,0.5179,TF-IDF + Red (PyTorch),0.3929,0.5095
+w2v_tfidf|mlp,0.3206,0.3048,0.3348,0.4275,0.4137,0.4413,Word2Vec (media TF-IDF) + Red (PyTorch),0.3405,0.44
+w2v_mean|mlp,0.3141,0.297,0.3266,0.4235,0.409,0.4367,Word2Vec (media) + Red (PyTorch),0.3312,0.4356
+w2v_tfidf|logreg,0.3141,0.2945,0.3341,0.4542,0.4412,0.4681,Word2Vec (media TF-IDF) + Regresión logística,0.312,0.4476
+w2v_mean|linsvc,0.3094,0.2917,0.3325,0.4758,0.4625,0.4902,Word2Vec (media) + SVM lineal,0.3094,0.462
+w2v_tfidf|linsvc,0.3071,0.2897,0.3308,0.4675,0.4542,0.4817,Word2Vec (media TF-IDF) + SVM lineal,0.3031,0.4542
+w2v_mean|logreg,0.3059,0.2878,0.329,0.4558,0.4427,0.4692,Word2Vec (media) + Regresión logística,0.3148,0.4462
+roberta|logreg,0.3022,0.2835,0.3238,0.4579,0.4446,0.4715,RoBERTa congelado + Regresión logística,0.312,0.4489
+roberta|linsvc,0.2973,0.2826,0.3101,0.4146,0.4008,0.4279,RoBERTa congelado + SVM lineal,0.3037,0.4266
+roberta|mlp,0.297,0.281,0.3135,0.4192,0.405,0.4331,RoBERTa congelado + Red (PyTorch),0.3388,0.4263
+baseline,0.005,0.0047,0.0055,0.1083,0.0998,0.1173,Clase mayoritaria (baseline),0.005,0.0212

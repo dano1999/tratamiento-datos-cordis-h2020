@@ -1,0 +1,14 @@
+system,reference,diff_macro_f1,diff_lo,diff_hi,significant,label
+baseline,finetune|finetune,-0.4292,-0.4562,-0.4058,True,Clase mayoritaria (baseline)
+roberta|linsvc,finetune|finetune,-0.1369,-0.1659,-0.1146,True,RoBERTa congelado + SVM lineal
+roberta|logreg,finetune|finetune,-0.1321,-0.1575,-0.1051,True,RoBERTa congelado + Regresión logística
+tfidf|linsvc,finetune|finetune,-0.0349,-0.0578,-0.01,True,TF-IDF + SVM lineal
+tfidf|logreg,finetune|finetune,-0.051,-0.0731,-0.0285,True,TF-IDF + Regresión logística
+w2v_mean|linsvc,finetune|finetune,-0.1249,-0.1506,-0.0981,True,Word2Vec (media) + SVM lineal
+w2v_mean|logreg,finetune|finetune,-0.1284,-0.1537,-0.1022,True,Word2Vec (media) + Regresión logística
+w2v_tfidf|linsvc,finetune|finetune,-0.1271,-0.152,-0.1019,True,Word2Vec (media TF-IDF) + SVM lineal
+w2v_tfidf|logreg,finetune|finetune,-0.1202,-0.149,-0.0962,True,Word2Vec (media TF-IDF) + Regresión logística
+tfidf|mlp,finetune|finetune,-0.0617,-0.0858,-0.0383,True,TF-IDF + Red (PyTorch)
+w2v_mean|mlp,finetune|finetune,-0.1202,-0.1491,-0.0993,True,Word2Vec (media) + Red (PyTorch)
+w2v_tfidf|mlp,finetune|finetune,-0.1136,-0.1415,-0.0921,True,Word2Vec (media TF-IDF) + Red (PyTorch)
+roberta|mlp,finetune|finetune,-0.1372,-0.1647,-0.1137,True,RoBERTa congelado + Red (PyTorch)
