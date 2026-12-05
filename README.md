@@ -572,7 +572,7 @@ Proyecto realizado en solitario por Daniel Bahrami, con conocimiento del profeso
 
 #### 8.3.1. Herramientas utilizadas y finalidad
 
-Durante el desarrollo del proyecto he utilizado herramientas de IA, principalmente Claude y ChatGPT, como apoyo para comprender el enunciado, organizar la estructura del proyecto y valorar las distintas alternativas de representación del texto y modelado. Su uso también ha incluido la generación y revisión de código, la resolución de errores durante las ejecuciones, la interpretación de los resultados experimentales y la preparación de pruebas.
+Durante el desarrollo del proyecto he utilizado herramientas de IA, principalmente Claude y ChatGPT, como apoyo para comprender el enunciado, organizar la estructura del proyecto y valorar las distintas alternativas de representación del texto y modelado. Su uso también ha incluido la revisión de código y la resolución de errores durante las ejecuciones, la interpretación de los resultados experimentales y la preparación de pruebas.
 
 Asimismo, estas herramientas me han ayudado a elaborar y revisar la documentación del proyecto, contrastando las explicaciones metodológicas y las conclusiones con el código y los resultados obtenidos.
 
@@ -598,9 +598,9 @@ Las respuestas y propuestas de las herramientas de IA se utilizaron como apoyo y
 
 La documentación también se sometió a un proceso de revisión, contrastando las cifras y las conclusiones con los ficheros de resultados generados durante los experimentos.
 
-Tras aplicar los cambios de la revisión final, se volvió a ejecutar el pipeline completo siguiendo la tabla de Reproducibilidad. El fine-tuning no se volvió a entrenar, se reutilizaron sus probabilidades guardadas. Se reprodujeron las cifras del conjunto de datos y los resultados de test, y se mantuvieron las configuraciones seleccionadas. Las únicas diferencias fueron variaciones de hasta 0,0033 en la macro-F1 de validación de algunas redes sobre TF-IDF, que no cambiaron ninguna decisión ni conclusión, y los tiempos de ejecución.
+Tras aplicar los cambios de la revisión final, se volvió a ejecutar el pipeline completo siguiendo la tabla de Reproducibilidad. El fine-tuning no se volvió a entrenar, se reutilizaron sus probabilidades guardadas. Se reprodujeron las cifras del conjunto de datos y los resultados de test, y se mantuvieron las configuraciones seleccionadas. Las únicas diferencias fueron los tiempos de ejecución y pequeñas variaciones en las métricas de validación de algunas redes sobre TF-IDF (hasta 0,0033 en macro-F1), que no cambiaron ninguna configuración seleccionada ni conclusión.
 
-De esta manera, la IA sirvió como herramienta de apoyo en el desarrollo, la experimentación y la documentación del proyecto, mientras que la revisión de las propuestas, la comprobación de los resultados y la gestión del repositorio quedaron bajo mi responsabilidad.
+De esta manera, la IA sirvió como herramienta de apoyo en la comprensión del problema, la experimentación y la documentación del proyecto, mientras que la revisión de las propuestas, la comprobación de los resultados y la gestión del repositorio quedaron bajo mi responsabilidad.
 
 ---
 
