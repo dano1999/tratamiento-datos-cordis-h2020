@@ -4,7 +4,7 @@ Entrada : data/raw/projects.xlsx (descripción general) y data/processed/dataset
 Salida  : figures/eda_*.png  y  results/eda_*.{csv,json,md}
 
 Las estadísticas de vocabulario (términos frecuentes, nube de palabras,
-términos por área) y los ejemplos por área se calculan solo con
+términos por área) y los ejemplos por área y por disciplina se calculan solo con
 entrenamiento. Las distribuciones de etiquetas, longitudes, años y países, y
 la lista de resúmenes muy cortos, usan todo el dataset: son descriptivas y no
 se ajusta nada con ellas.
@@ -240,6 +240,18 @@ for area in plots.L1_ORDER:
     lines.append(f"## {area} → {r.label_l2_name}\n\n**{r.title}** ({r.acronym}, {r.start_year})\n\n"
                  f"> {r.summary.strip()[:700]}{'…' if len(r.summary) > 700 else ''}\n")
 (R / "eda_examples.md").write_text("\n".join(lines), encoding="utf-8")
+
+# Un ejemplo de cada disciplina de nivel 2 (train). Se toma el proyecto de menor
+# projectID con un resumen de longitud media, para que la elección sea determinista.
+lines = ["# Un ejemplo de resumen por disciplina de nivel 2 (partición de entrenamiento)\n"]
+for area in plots.L1_ORDER:
+    in_area = train[train["label_l1_name"] == area]
+    for name, sub in sorted(in_area.groupby("label_l2_name"), key=lambda g: g[0]):
+        mid = sub[sub["summary_words"].between(120, 200)]
+        r = (mid if len(mid) else sub).sort_values("projectID").iloc[0]
+        lines.append(f"## {name} ({area})\n\n**{r.title}** (proyecto {r.projectID}, {r.start_year})\n\n"
+                     f"> {r.summary.strip()[:500]}{'…' if len(r.summary) > 500 else ''}\n")
+(R / "eda_examples_l2.md").write_text("\n".join(lines), encoding="utf-8")
 
 with open(R / "eda_summary.json", "w", encoding="utf-8") as f:
     json.dump(out, f, indent=2, ensure_ascii=False, default=str)
