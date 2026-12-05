@@ -459,9 +459,76 @@ Para separar los errores del modelo de los que provienen de la propia etiqueta, 
 
 Este análisis confirma el techo anticipado en §1.1. Dos de cada tres proyectos pertenecen a más de una disciplina, y elegir una sola es en parte arbitrario. Una parte del margen de mejora no está en el modelo sino en la formulación del problema, por ejemplo tratándolo como clasificación multietiqueta.
 
-## 6. Extensión
+## 6. Extensión: clasificación multietiqueta
 
-<!-- Pregunta, motivación (originalidad), método, resultados con figuras/tablas y discusión. -->
+### 6.1. Pregunta y motivación
+
+Todo el proyecto básico parte de una simplificación. Cada proyecto se reduce a una sola disciplina de nivel 2, aunque dos de cada tres tienen varias (§1.1). El análisis de errores mostró el coste de esa decisión. El 51 % de los errores del mejor sistema consiste en predecir otra disciplina que el proyecto también tiene, y si se da por buena cualquiera de ellas la accuracy pasa de 0,553 a 0,782 (§5.4).
+
+La extensión pregunta **cuánto rendimiento esconde la formulación de etiqueta única**. Para responderla, el problema se plantea como lo que realmente es, una clasificación multietiqueta en la que cada proyecto puede tener varias disciplinas, y se mide cuánto se gana. Se separan además dos efectos que suelen mezclarse, lo que se gana solo por **predecir** varias disciplinas y lo que se gana por **entrenar** con todas ellas.
+
+### 6.2. Método
+
+**Objetivo.** Cada proyecto se representa con un vector binario de 39 posiciones, con un 1 en cada una de sus disciplinas de nivel 2 que pertenece a las 39 clases del proyecto básico (de media 2,21 por proyecto). Se mantienen la misma partición y el mismo espacio de clases para que la comparación sea directa. Se excluye una disciplina adicional que solo aparece en 2 proyectos y nunca como etiqueta principal. Ningún proyecto se queda sin disciplinas, porque todos conservan al menos su etiqueta principal.
+
+**Representación.** TF-IDF con la configuración ganadora del proyecto básico (`max_df` 0,25 y bigramas), ajustado solo con entrenamiento y sin volver a buscar sus parámetros. Así la representación queda fija y se estudia el efecto de cambiar la formulación, aunque los hiperparámetros de los clasificadores multietiqueta sí se eligen de nuevo en validación.
+
+**Sistemas comparados.** Todos se evalúan contra el conjunto de disciplinas de cada proyecto dentro de las 39 clases.
+
+| Sistema | Entrenamiento | Predicción |
+|---|---|---|
+| Etiqueta única (1 disciplina) | Solo la etiqueta principal (los modelos de §5) | La disciplina con mayor puntuación |
+| Etiqueta única con umbral | Solo la etiqueta principal | Todas las disciplinas cuya puntuación supera un umbral |
+| Multietiqueta con umbral | Todas las disciplinas del proyecto | Todas las disciplinas cuya puntuación supera un umbral |
+
+Los sistemas de etiqueta única son la SVM sobre TF-IDF y el fine-tuning de §4. Los multietiqueta entrenan un clasificador binario independiente por disciplina (*one-vs-rest*), con SVM lineal o regresión logística. Cada clasificador decide "sí o no" para su disciplina, en lugar de repartir una probabilidad entre las 39 como hace la softmax. El umbral se aplica sobre puntuaciones de distinta escala según el modelo. En la SVM son las distancias al hiperplano (`decision_function`), en la regresión logística las probabilidades de cada disciplina (`predict_proba`) y en el fine-tuning las probabilidades de la softmax. En los sistemas con umbral, si ninguna disciplina lo supera se predice la de mayor puntuación, porque todo proyecto tiene al menos una.
+
+**Selección en validación.** El umbral es común a todas las disciplinas y se elige en validación, igual que los hiperparámetros, maximizando la macro-F1. La rejilla de los modelos multietiqueta cubre C y la ponderación por clase. En una primera prueba el óptimo de los dos modelos quedó en el valor más alto de C, así que la rejilla se amplió hasta que quedó dentro (SVM con C entre 0,3 y 10, logística entre 3 y 30, en total 14 configuraciones). La SVM alcanza una meseta entre C=3 y C=10.
+
+**Métricas.** La principal sigue siendo la **macro-F1**, ahora como media de la F1 de cada disciplina, por coherencia con el resto del trabajo. Se añaden la **micro-F1**, que agrupa todas las decisiones proyecto-disciplina y por tanto la dominan las disciplinas frecuentes, la **F1 por proyecto** y la ***subset accuracy***, la proporción de proyectos cuyo conjunto se acierta exactamente. El test se usa una sola vez, con intervalos bootstrap de 1.000 remuestreos y diferencias pareadas, como en §5.3. Se compara el mejor sistema en validación con cada uno de los demás y, para separar los dos efectos, cada modelo de etiqueta única con umbral con el mismo modelo prediciendo una sola disciplina.
+
+![Elección del umbral en validación](figures/multilabel_threshold.png)
+
+La figura muestra cómo cambian la macro-F1 y la micro-F1 de validación con el umbral. Los umbrales elegidos para la SVM son negativos (−0,42 en la multietiqueta). Cada clasificador binario ve muchos más ejemplos negativos que positivos, así que con la frontera por defecto (0) predice demasiado pocas disciplinas. En la SVM multietiqueta, la macro-F1 alcanza su máximo con un umbral más bajo que la micro-F1. Es coherente con que las disciplinas pequeñas, a las que la macro-F1 da el mismo peso que a las frecuentes, necesiten umbrales más permisivos para recuperar sus positivos, aunque la curva agregada no lo demuestra clase a clase. La logística es menos sensible a la elección del umbral que la SVM.
+
+### 6.3. Resultados
+
+| Sistema | Configuración | Umbral | Macro-F1 val. | **Macro-F1 test** (IC 95 %) | Micro-F1 | F1 por proyecto | *Subset accuracy* | Disciplinas predichas |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Multietiqueta, SVM | C=3 | −0,42 | 0,604 | **0,584** (0,565–0,598) | 0,670 | 0,671 | 0,210 | 2,59 |
+| Multietiqueta, regresión logística | C=10, ponderada | 0,54 | 0,593 | 0,572 (0,553–0,586) | **0,671** | **0,673** | **0,261** | 2,10 |
+| Etiqueta única, SVM con umbral | §4.4 | −0,72 | 0,526 | 0,489 (0,471–0,503) | 0,595 | 0,607 | 0,200 | 1,90 |
+| Etiqueta única, fine-tuning con umbral | §4.3 | 0,06 | 0,497 | 0,473 (0,458–0,485) | 0,573 | 0,600 | 0,184 | 2,08 |
+| Etiqueta única, fine-tuning (1 disciplina) | §4.3 | — | 0,443 | 0,416 (0,399–0,431) | 0,486 | 0,527 | 0,218 | 1 |
+| Etiqueta única, SVM (1 disciplina) | §4.4 | — | 0,404 | 0,373 (0,360–0,383) | 0,490 | 0,532 | 0,221 | 1 |
+
+Los proyectos del test tienen 2,22 disciplinas de media. La macro-F1 de los sistemas de una disciplina es menor que en §5 (0,373 frente a 0,399 para la SVM) porque ahora el objetivo incluye todas las disciplinas del proyecto, así que cada clase tiene más positivos que recuperar.
+
+| Comparación (a − b) | Macro-F1 (IC 95 %) | Micro-F1 (IC 95 %) | *Subset accuracy* (IC 95 %) |
+|---|---:|---:|---:|
+| SVM multietiqueta − SVM de etiqueta única (1 disciplina) | **+0,211** (0,193–0,227) | +0,180 (0,171–0,188) | −0,012 (−0,027–0,003) |
+| SVM de etiqueta única con umbral − la misma con 1 disciplina | **+0,116** (0,099–0,131) | +0,105 (0,098–0,113) | −0,021 (−0,034 a −0,010) |
+| SVM multietiqueta − SVM de etiqueta única con umbral | **+0,096** (0,077–0,114) | +0,075 (0,067–0,082) | +0,010 (−0,004–0,022) |
+| SVM multietiqueta − fine-tuning con umbral | +0,112 (0,092–0,129) | +0,097 (0,089–0,105) | +0,025 (0,011–0,039) |
+| SVM multietiqueta − fine-tuning (1 disciplina) | +0,168 (0,147–0,189) | +0,184 (0,175–0,193) | −0,008 (−0,023–0,007) |
+| Fine-tuning con umbral − fine-tuning (1 disciplina) | +0,057 (0,046–0,069) | +0,087 (0,080–0,094) | −0,033 (−0,044 a −0,022) |
+| SVM multietiqueta − regresión logística multietiqueta | +0,013 (0,005–0,021) | −0,001 (−0,006–0,004) | −0,051 (−0,062 a −0,041) |
+
+Una diferencia es significativa cuando su intervalo no contiene el cero. Como en §5.3, no se corrige por comparaciones múltiples. Las tablas completas están en `results/multilabel_test.csv` y `results/multilabel_significance.csv`.
+
+![F1 por disciplina](figures/multilabel_per_class.png)
+
+![Número de disciplinas por proyecto](figures/multilabel_cardinality.png)
+
+### 6.4. Discusión
+
+- **La formulación de etiqueta única limita mucho el rendimiento medido.** Con la misma representación y la misma familia de modelos, la macro-F1 pasa de 0,373 a 0,584 (+0,211) cuando el problema se plantea como multietiqueta. Algo más de la mitad de la mejora se obtiene solo por dejar que el modelo de etiqueta única prediga varias disciplinas con un umbral (+0,116). El resto corresponde a entrenar con todas las disciplinas, con hiperparámetros elegidos de nuevo en validación (+0,096). Las dos partes son significativas en comparaciones pareadas directas (las cifras redondeadas no suman exactamente 0,211).
+- **En los sistemas estudiados, la formulación pesa más que el modelo.** La SVM multietiqueta sobre TF-IDF supera en 0,112 al fine-tuning de etiqueta única, incluso cuando este también predice varias disciplinas con umbral. Adaptar el objetivo de entrenamiento a la naturaleza multietiqueta de los datos aporta una mejora considerable incluso con un modelo clásico. No se ha entrenado un Transformer multietiqueta, así que no puede decirse cuánto ganaría el fine-tuning con la misma formulación.
+- **Mejoran 38 de las 39 disciplinas.** Las mayores ganancias están en disciplinas que casi nunca son la etiqueta principal pero acompañan a muchas otras, como *agricultural biotechnology* (de 0,05 a 0,58), *other humanities* (de 0,06 a 0,56) o *health sciences* (de 0,29 a 0,65). Con etiqueta única el modelo apenas aprendía a reconocerlas, probablemente porque en entrenamiento casi siempre aparecían como "otra clase". La única que no mejora es *veterinary sciences*, con solo 4 proyectos en test.
+- **Macro-F1 y conjunto exacto.** Las dos variantes multietiqueta ilustran el compromiso entre métricas. La SVM, elegida por macro-F1, predice más disciplinas de las reales (2,59 frente a 2,22), y su *subset accuracy* (0,210) no es significativamente distinta de la de predecir una sola disciplina. La logística ponderada predice un número de disciplinas más cercano al real (2,10) y acierta el conjunto exacto en el 26 % de los proyectos, 0,051 más que la SVM (significativo). En micro-F1 no hay diferencia significativa entre ambas, y en macro-F1 la SVM es 0,013 mejor. La elección depende del uso. La SVM es preferible si se da el mismo peso a todas las disciplinas, y la logística si importa acertar el conjunto completo de cada proyecto.
+- **Coherencia con §5.4.** La disciplina más probable del modelo de etiqueta única está entre las del proyecto en el 78,8 % de los casos (SVM) y el 78,2 % (fine-tuning), las mismas cifras del análisis de errores. El modelo de etiqueta única ya "sabía" más de lo que su accuracy reflejaba, y la extensión lo hace aflorar.
+
+**Limitaciones.** El umbral es el mismo para todas las disciplinas. Uno por disciplina podría mejorar algunas, aunque con riesgo de sobreajuste en las que tienen pocos ejemplos de validación. Los clasificadores *one-vs-rest* son independientes y no aprovechan que ciertas disciplinas suelen aparecer juntas, algo que métodos como las cadenas de clasificadores sí modelan. La extensión se limita a TF-IDF. Una ampliación natural sería un fine-tuning multietiqueta de RoBERTa, con una salida sigmoide por disciplina y pérdida de entropía cruzada binaria, para comprobar si la ventaja del fine-tuning en §5 se mantiene con esta formulación. Se mantienen las 39 clases del proyecto básico, así que la disciplina excluida no se modela. Por último, las disciplinas secundarias heredan el posible sesgo del etiquetado automático (§7.2).
 
 ## 7. Conclusiones y limitaciones
 
@@ -477,11 +544,13 @@ Este análisis confirma el techo anticipado en §1.1. Dos de cada tres proyectos
 
 **¿Dónde fallan los modelos?** Sobre todo entre disciplinas hermanas (36 % de los errores, frente al 16 % que daría el azar) y en categorías que el proyecto también tiene (51 % de los errores). El patrón es el mismo en los 13 sistemas (§5.4). Gran parte del error medido refleja la arbitrariedad de quedarse con una sola etiqueta, y es la principal limitación del planteamiento, no de los modelos.
 
-En la práctica, TF-IDF con una SVM lineal ponderada es una solución muy competitiva, rápida y fácil de interpretar. El fine-tuning solo merece la pena si se dispone de GPU y se busca el último punto de rendimiento.
+**¿Qué aporta la formulación multietiqueta?** La extensión (§6) muestra que buena parte de las limitaciones del proyecto básico viene de reducir cada proyecto a una sola disciplina. Evaluadas todas contra el conjunto de disciplinas de cada proyecto, la SVM sobre TF-IDF pasa de 0,373 de macro-F1 prediciendo una disciplina a 0,489 si se le deja predecir varias con un umbral, y a 0,584 si además se entrena con todas ellas. La SVM multietiqueta supera también al fine-tuning de etiqueta única, incluso cuando este predice varias disciplinas. Adaptar la formulación a la naturaleza de los datos importa tanto como elegir bien la representación y el modelo.
+
+En la práctica, para clasificar cada proyecto en una sola disciplina, TF-IDF con una SVM lineal ponderada es una solución muy competitiva, rápida y fácil de interpretar, y el fine-tuning da el mayor rendimiento observado si se dispone de GPU. Si el objetivo es identificar todas las disciplinas de un proyecto, la formulación multietiqueta es más adecuada. En ese caso la SVM obtiene la mayor macro-F1 y la regresión logística acierta más conjuntos completos.
 
 ### 7.2. Limitaciones
 
-- **La etiqueta única impone un techo.** Dos de cada tres proyectos tienen varias disciplinas de nivel 2, y la etiqueta es la primera categoría de su lista que tiene un ancestro de nivel 2 (§1.1). Las métricas miden el acuerdo con esa elección, no si la disciplina predicha es razonable.
+- **Simplificación a una etiqueta única.** El proyecto básico representa cada proyecto con una sola disciplina de nivel 2, la primera categoría de su lista que tiene un ancestro de nivel 2, aunque dos de cada tres tienen varias (§1.1). Sus métricas miden el acuerdo con esa elección, no necesariamente con el conjunto de disciplinas del proyecto. La extensión de §6 aborda esta limitación y cuantifica su efecto, manteniendo las 39 clases del proyecto básico.
 - **El etiquetado puede estar sesgado hacia el propio texto.** Según el enunciado, parte de los términos EuroSciVoc se sugirieron con herramientas automáticas, y la propia taxonomía se construyó con un proceso semiautomático a partir del contenido de CORDIS. Las etiquetas pueden por tanto no ser del todo independientes del texto que usan los modelos. Nuestras cifras son modestas y no lo hacen sospechar, pero no podemos medir cuánto influye.
 - **Una sola partición y una sola semilla.** Los intervalos de confianza recogen la incertidumbre por la muestra de test, pero no la variabilidad que introducirían otras particiones, semillas o ejecuciones del entrenamiento. En particular, no se ha medido cuánto cambiaría el fine-tuning con otra semilla.
 - **Búsqueda de hiperparámetros limitada.** Las rejillas se ampliaron cuando el óptimo quedó en un extremo, pero son rejillas pequeñas. El fine-tuning no se ajustó (tasa de aprendizaje y tamaño de lote fijos) y se paró en 6 épocas por coste, aunque la macro-F1 de validación seguía subiendo (§4.3).
@@ -551,6 +620,7 @@ pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 | 7 | `python scripts/07_train_mlp.py` | Búsqueda de la red en PyTorch | `results/mlp_*`, `figures/mlp_learning_curves.png` | 9 min (GPU) |
 | 8 | `python scripts/08_finetune.py --epochs 6` | Fine-tuning de roberta-base | `data/processed/finetune_probs_{val,test}.npy`, `results/finetune_*` | 43 min (GPU) |
 | 9 | `python scripts/09_evaluate.py` | Evaluación en test, nivel 1 y errores | `results/test_*`, `results/level1_results.csv`, `results/error_analysis.json`, 4 figuras | 5 min |
+| 10 | `python scripts/10_multilabel.py` | Extensión multietiqueta (14 configuraciones *one-vs-rest* sobre TF-IDF) | `results/multilabel_*`, `figures/multilabel_*.png` | 2 min |
 
 \* Medido en un portátil con 16 hilos de CPU y una GPU RTX 5050 de 8 GB.
 
