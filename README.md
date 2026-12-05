@@ -309,7 +309,7 @@ La búsqueda se hizo en dos rondas. En la primera, varios óptimos quedaron en e
 | Red | capas ocultas | (256), (512) → (256), (512), (1024), (512, 256) |
 | Red | dropout · pérdida ponderada | 0,2 · 0,5 · sí, no |
 
-Sumando las dos rondas se evaluaron 276 combinaciones de scikit-learn y 96 configuraciones de red. Solo en la segunda ronda (132 combinaciones y 64 redes), los ajustes de scikit-learn suman 177 minutos, unos 17 minutos de reloj con 12 procesos en paralelo, y los de las redes unos 9 minutos de GPU. Las 32 configuraciones de red que se repitieron en las dos rondas dieron exactamente la misma macro-F1, lo que indica que el entrenamiento es reproducible en el mismo entorno.
+Sumando las dos rondas se evaluaron 276 combinaciones de scikit-learn y 96 configuraciones de red. Solo en la segunda ronda (132 combinaciones y 64 redes), los ajustes de scikit-learn suman 177 minutos, unos 17 minutos de reloj con 12 procesos en paralelo, y los de las redes unos 9 minutos de GPU. Las 32 configuraciones de red que se repitieron en las dos rondas dieron exactamente la misma macro-F1. Al repetir todo el pipeline (§8.3), las redes sobre vectores densos volvieron a dar los mismos valores, y las redes sobre TF-IDF variaron como mucho 0,003 en validación, porque el producto disperso en GPU no es exactamente determinista. Ninguna elección cambió.
 
 Mejor configuración de cada representación y modelo (macro-F1 y accuracy en **validación**):
 
@@ -565,29 +565,35 @@ Proyecto realizado en solitario por Daniel Bahrami, con conocimiento del profeso
 
 #### 8.3.1. Herramientas utilizadas y finalidad
 
-Durante el desarrollo del proyecto he utilizado herramientas de IA generativa, principalmente Claude (Anthropic) y ChatGPT (OpenAI). Claude ha sido el apoyo principal en todas las fases del trabajo. Lo he usado para planificar el proyecto a partir del enunciado, discutir las alternativas de cada decisión de modelado, escribir y depurar buena parte del código, interpretar los resultados y redactar borradores de las secciones de esta memoria. ChatGPT lo he usado para hacer comprobaciones paralelas, contrastando de forma independiente las propuestas, los resultados y los borradores. También me han ayudado a resolver problemas del entorno en Windows y a preparar las pruebas.
+Durante el desarrollo del proyecto he utilizado herramientas de IA, principalmente Claude y ChatGPT, como apoyo para comprender el enunciado, organizar la estructura del proyecto y valorar las distintas alternativas de representación del texto y modelado. Su uso también ha incluido la generación y revisión de código, la resolución de errores durante las ejecuciones, la interpretación de los resultados experimentales y la preparación de pruebas.
+
+Asimismo, estas herramientas me han ayudado a elaborar y revisar la documentación del proyecto, contrastando las explicaciones metodológicas y las conclusiones con el código y los resultados obtenidos.
+
+En la fase final, el código se revisó con Claude Code y Codex, ambos en modo de solo lectura, sin permiso para modificar el repositorio. Las dos herramientas analizaron el proyecto de forma independiente en dos pasadas, una para detectar posibles errores, fugas de información e incoherencias entre el código, los resultados y esta memoria, y otra para revisar los comentarios y la documentación del código. Sus propuestas se consolidaron y revisé cada una antes de decidir cuáles se aplicaban.
 
 #### 8.3.2. Ejemplos de consultas realizadas
 
-A continuación se recogen dos ejemplos representativos, resumidos a partir de las consultas realizadas durante el proyecto.
+A continuación, se recogen dos ejemplos representativos, resumidos a partir de las consultas realizadas durante el desarrollo del proyecto.
 
-**Ejemplo 1. Error al preparar el entorno**
+**Ejemplo 1. Construcción de la variable objetivo**
 
-- Consulta: «Al ejecutar `scripts/00_check_env.py`, la importación de pandas falla en Windows 11 con un error de DLL bloqueada. ¿Qué puede estar ocurriendo?»
-- Respuesta resumida de la IA: «Es probable que el Control inteligente de aplicaciones de Windows esté bloqueando una DLL de pandas 3. Comprueba si está activado y, si es así, fija en `requirements.txt` la versión 2.3.3, que no tiene ese problema.»
+- Consulta: «El enunciado indica que aproximadamente el 90,31 % de los proyectos tiene una etiqueta válida de nivel 2, pero el script obtiene un 90,40 %. ¿A qué puede deberse esta diferencia?»
+- Respuesta resumida de la IA: «Revisa los proyectos cuyo primer término EuroSciVoc corresponde a una categoría de nivel 1. La diferencia puede deberse a que el script busca el primer término que permite obtener una categoría válida de nivel 2, en lugar de considerar únicamente el primer término de la lista. Implementa ambas reglas y compara sus resultados».
 
-**Ejemplo 2. Discrepancia con el punto de control del enunciado**
+**Ejemplo 2. Interpretación de los resultados experimentales**
 
-- Consulta: «El enunciado indica que aproximadamente el 90,31 % de los proyectos tiene etiqueta de nivel 2, pero el script obtiene el 90,40 %. ¿De dónde sale la diferencia?»
-- Respuesta resumida de la IA: «Son 31 proyectos cuyo primer término EuroSciVoc es una categoría raíz. Si se toma el primer término con un ancestro de nivel 2, se conservan. Si solo se mira el primer término, se descartan y sale el 90,31 %. Implementa las dos reglas en el script y consulta al profesor cuál prefiere.»
+- Consulta: «La SVM sobre TF-IDF obtiene una macro-F1 de 0,399 y el fine-tuning de RoBERTa de 0,434. ¿Podemos afirmar que el segundo modelo es significativamente mejor?»
+- Respuesta resumida de la IA: «La diferencia entre las métricas no es suficiente por sí sola para determinar su significación estadística. Comprueba el intervalo de confianza de la diferencia mediante bootstrap pareado. Si el intervalo no contiene el cero, existe evidencia de una diferencia estadísticamente significativa en esa comparación, aunque también debe valorarse su relevancia práctica y el coste computacional adicional».
 
 #### 8.3.3. Proceso de revisión y validación
 
-Las propuestas de la IA se usaron como punto de partida y se contrastaron siempre con el código y las ejecuciones reales, y en muchos casos también con una segunda herramienta independiente. Cada cambio se revisó, se ejecutó en local y se comprobó contra los resultados antes de incorporarlo, y todas las cifras de esta memoria salen de los ficheros de `results/` que generan los scripts. Cuando un borrador hacía una afirmación más fuerte de lo que respaldaban los datos, lo corregí antes de incorporarlo. Las dudas sobre el enunciado, como la del ejemplo 2, se consultaron con el profesor.
+Las respuestas y propuestas de las herramientas de IA se utilizaron como apoyo y se contrastaron con el código, el enunciado y las ejecuciones reales. Cuando se detectaba una discrepancia o un resultado inesperado, se revisaba la implementación, se analizaba su posible origen y se realizaban las comprobaciones necesarias.
 
-Los commits los he hecho siempre yo desde mi terminal, uno por paso. La IA nunca hizo commits ni ejecutó comandos de git que modificaran el repositorio, y solo escribió en los ficheros locales cuando se lo pedí. Además, he mantenido fuera del repositorio un documento técnico con las decisiones, sus alternativas, las pruebas realizadas y el historial de commits.
+La documentación también se sometió a un proceso de revisión, contrastando las cifras y las conclusiones con los ficheros de resultados generados durante los experimentos.
 
-La responsabilidad sobre las decisiones finales y la defensa del trabajo es mía. El objetivo del uso de la IA ha sido entender cada decisión y cada línea de código, no solo obtener resultados.
+Tras aplicar los cambios de la revisión final, se volvió a ejecutar el pipeline completo siguiendo la tabla de Reproducibilidad, salvo el fine-tuning, cuyas probabilidades ya estaban guardadas. Todas las cifras de esta memoria se reprodujeron. Las únicas diferencias fueron variaciones de hasta 0,003 en la macro-F1 de validación de algunas redes sobre TF-IDF, que no cambiaron ninguna elección ni ningún resultado de test.
+
+De esta manera, la IA sirvió como herramienta de apoyo en el desarrollo, la experimentación y la documentación del proyecto, mientras que la revisión de las propuestas, la comprobación de los resultados y la gestión del repositorio quedaron bajo mi responsabilidad.
 
 ---
 
