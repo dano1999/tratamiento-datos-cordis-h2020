@@ -1,0 +1,52 @@
+{
+  "reference": "ml_linsvc",
+  "mean_true_labels_test": 2.2183333333333333,
+  "dropped_label_occurrences": 2,
+  "tfidf": {
+    "max_df": 0.25,
+    "ngram_range": [
+      1,
+      2
+    ]
+  },
+  "thresholds": {
+    "su_svm_thr": -0.72,
+    "su_ft_thr": 0.06,
+    "ml_linsvc": -0.42,
+    "ml_logreg": 0.54
+  },
+  "best_multilabel": {
+    "ml_linsvc": {
+      "params": {
+        "C": 3.0,
+        "class_weight": null
+      },
+      "threshold": -0.42,
+      "val": {
+        "macro_f1": 0.6042082091098216,
+        "micro_f1": 0.6636662627661416,
+        "samples_f1": 0.6649890383049923,
+        "subset_accuracy": 0.2100104275286757,
+        "mean_labels": 2.612721584984359
+      }
+    },
+    "ml_logreg": {
+      "params": {
+        "C": 10.0,
+        "class_weight": "balanced"
+      },
+      "threshold": 0.54,
+      "val": {
+        "macro_f1": 0.5930824321262239,
+        "micro_f1": 0.6693330763299923,
+        "samples_f1": 0.6703694625383885,
+        "subset_accuracy": 0.2523461939520334,
+        "mean_labels": 2.121376433785193
+      }
+    }
+  },
+  "top1_in_true_set": {
+    "su_svm_top1": 0.788125,
+    "su_ft_top1": 0.7816666666666666
+  }
+}
