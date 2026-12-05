@@ -4,7 +4,7 @@
   "docs_over_limit": 26,
   "pct_docs_over_limit": 0.08,
   "docs_without_tokens": 0,
-  "seconds": 126.6,
+  "seconds": 117.6,
   "device": "cuda",
   "fp16": true,
   "model": "roberta-base",

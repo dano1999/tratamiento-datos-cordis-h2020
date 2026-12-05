@@ -1,7 +1,7 @@
 {
   "spacy_model": "en_core_web_sm",
   "min_token_len": 3,
-  "seconds": 130.9,
+  "seconds": 144.6,
   "tokens_per_doc": {
     "count": 31982.0,
     "mean": 156.4,

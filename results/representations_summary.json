@@ -28,7 +28,7 @@
       "epochs": 10
     },
     "vocab_size": 22792,
-    "train_seconds": 169.9,
+    "train_seconds": 117.7,
     "oov_train": {
       "pct_oov_tokens": 2.58,
       "docs_without_known_tokens": 1
