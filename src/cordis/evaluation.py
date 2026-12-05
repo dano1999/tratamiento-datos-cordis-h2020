@@ -1,11 +1,7 @@
-"""Evaluación en test: incertidumbre, significancia y análisis de errores.
+"""Evaluación en test con bootstrap, comparaciones pareadas y análisis de errores.
 
-Toda métrica calculada sobre el test tiene error de muestreo. Para no
-interpretar diferencias debidas al azar se usa bootstrap: se remuestrea el
-test con reemplazo y se recalcula la métrica en cada muestra. El IC 95 % son
-los percentiles 2,5 y 97,5. Para comparar dos sistemas se evalúan los dos
-sobre las mismas muestras (bootstrap pareado), y la diferencia es
-significativa si su intervalo no contiene el cero.
+El IC 95 % sale de remuestrear el test con reemplazo (percentiles 2,5 y 97,5).
+Los sistemas se comparan sobre las mismas muestras (bootstrap pareado).
 """
 from __future__ import annotations
 
@@ -14,11 +10,10 @@ import pandas as pd
 
 
 def macro_f1_fast(y_true: np.ndarray, y_pred: np.ndarray, n_classes: int) -> float:
-    """Macro-F1 con etiquetas codificadas 0..n_classes-1 (equivalente a scikit-learn).
+    """Macro-F1 con etiquetas 0..n_classes-1, igual que la de scikit-learn pero más rápida.
 
-    Como `f1_score(average="macro")`, promedia sobre las clases que aparecen en
-    las etiquetas reales o en las predicciones. Está escrita con `bincount`
-    porque en el bootstrap se calcula decenas de miles de veces.
+    Promedia las clases presentes en las etiquetas reales o en las predicciones. Usa
+    bincount porque en el bootstrap se llama decenas de miles de veces.
     """
     cm = np.bincount(y_true * n_classes + y_pred, minlength=n_classes * n_classes).reshape(n_classes, n_classes)
     tp = np.diag(cm).astype(float)
@@ -32,11 +27,10 @@ def macro_f1_fast(y_true: np.ndarray, y_pred: np.ndarray, n_classes: int) -> flo
 
 def bootstrap(y_true: np.ndarray, preds: dict[str, np.ndarray], n_classes: int,
               reference: str, n_boot: int = 1000, seed: int = 42) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Intervalos de confianza por sistema y diferencias pareadas frente a `reference`.
+    """IC de cada sistema y diferencias pareadas frente a `reference`.
 
-    Devuelve dos tablas: la primera con macro-F1 y accuracy (valor e IC 95 %)
-    de cada sistema, y la segunda con la diferencia de macro-F1 de cada sistema
-    respecto al de referencia, su IC 95 % y si es significativa.
+    Devuelve una tabla con macro-F1 y accuracy de cada sistema y otra con la diferencia
+    de macro-F1 respecto a la referencia, su IC 95 % y si es significativa.
     """
     rng = np.random.default_rng(seed)
     n = len(y_true)
@@ -79,18 +73,15 @@ def bootstrap(y_true: np.ndarray, preds: dict[str, np.ndarray], n_classes: int,
 
 def error_breakdown(y_true: np.ndarray, y_pred: np.ndarray, parent: np.ndarray,
                     all_l2: list[set[int]]) -> dict:
-    """Clasifica los errores según la taxonomía y las demás categorías del proyecto.
+    """Porcentaje de cada tipo de error y accuracy aceptando cualquier categoría del proyecto.
 
-    `parent[c]` es el índice de nivel 1 de la clase c, y `all_l2[i]`, el conjunto
-    de clases de nivel 2 del documento i. Devuelve el porcentaje de errores entre
-    categorías hermanas, el que cabría esperar por azar, el de errores en los que
-    la clase predicha era otra categoría del proyecto, el de cualquiera de los
-    dos casos y la accuracy si se acepta cualquier categoría del proyecto.
+    `parent[c]` es el índice de nivel 1 de la clase c, y `all_l2[i]`, las clases de nivel 2
+    del documento i.
     """
     wrong = np.flatnonzero(y_true != y_pred)
     n_classes = len(parent)
     sibling = parent[y_true[wrong]] == parent[y_pred[wrong]]
-    # Azar: fracción de las demás clases que son hermanas de la clase real
+    # Lo esperable por azar es la fracción de las otras clases que son hermanas de la real
     n_siblings = np.array([(parent == parent[c]).sum() - 1 for c in range(n_classes)])
     expected = (n_siblings[y_true[wrong]] / (n_classes - 1)).mean()
     in_discarded = np.array([y_pred[i] in all_l2[i] for i in wrong])
@@ -108,7 +99,7 @@ def error_breakdown(y_true: np.ndarray, y_pred: np.ndarray, parent: np.ndarray,
 
 def top_confusions(y_true: np.ndarray, y_pred: np.ndarray, names: list[str],
                    parent: np.ndarray, k: int = 15) -> pd.DataFrame:
-    """Pares (real → predicha) más frecuentes entre los errores."""
+    """Pares (real, predicha) más frecuentes entre los errores."""
     wrong = y_true != y_pred
     pairs = pd.DataFrame({"true": y_true[wrong], "pred": y_pred[wrong]}).value_counts().head(k)
     support = np.bincount(y_true, minlength=len(names))

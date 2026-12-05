@@ -1,15 +1,7 @@
-"""Selección de hiperparámetros de los modelos de scikit-learn en validación.
+"""Búsqueda de hiperparámetros de los modelos de scikit-learn en validación.
 
-Para cada representación y cada modelo (regresión logística y SVM lineal) se
-entrena con train cada combinación de la rejilla y se mide en validación. El
-test no se usa. Las combinaciones se reparten entre procesos, y el resultado
-no depende de cuántos.
-
-Entrada : data/processed/dataset.parquet, tokens.parquet, w2v_*.npy, emb_roberta-base.npy
-Salida  : results/sklearn_selection.csv   (todas las combinaciones probadas)
-          results/sklearn_best.json       (mejor combinación por representación y modelo)
-
-Uso:  python scripts/06_select_sklearn.py [--n-jobs 12] [--quick]
+Cada combinación se entrena con train y se mide en validación. El test no se toca.
+Uso: python scripts/06_select_sklearn.py [--n-jobs 12] [--quick]
 """
 from __future__ import annotations
 
@@ -62,7 +54,7 @@ def main() -> None:
                 "sparse": {m: g[:2] for m, g in grid["sparse"].items()},
                 "dense": {m: g[:2] for m, g in grid["dense"].items()}}
 
-    # Preparación de las representaciones (las variantes de TF-IDF son lo que más tarda)
+    # Se preparan las representaciones, lo más lento son las variantes de TF-IDF
     tasks = []
     texts = load_texts()
     dense_reps = ("w2v_mean", "w2v_tfidf", "roberta")

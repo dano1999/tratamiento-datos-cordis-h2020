@@ -1,6 +1,6 @@
-"""Comprueba que el entorno está bien montado: librerías, modelo de spaCy, GPU y datos.
+"""Comprueba el entorno (librerías, modelo de spaCy, GPU y datos).
 
-Uso:  python scripts/00_check_env.py
+Uso: python scripts/00_check_env.py
 """
 import importlib
 import sys

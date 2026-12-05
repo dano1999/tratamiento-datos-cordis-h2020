@@ -1,10 +1,7 @@
-"""Perceptrón multicapa en PyTorch.
+"""Perceptrón multicapa en PyTorch sobre las mismas entradas que scikit-learn.
 
-Recibe la misma representación que los modelos de scikit-learn (TF-IDF
-disperso o vectores densos estandarizados) y añade una o dos capas ocultas
-no lineales antes de la de salida. El dropout y la parada temprana sobre la
-macro-F1 de validación limitan el sobreajuste, y al final se recuperan los
-pesos de la mejor época.
+Una o dos capas ocultas con dropout y parada temprana por macro-F1 de validación.
+Al final se recuperan los pesos de la mejor época.
 """
 from __future__ import annotations
 
@@ -22,7 +19,7 @@ from cordis.models import scores
 
 
 class MLP(nn.Module):
-    """Capas ocultas Linear → ReLU → Dropout, seguidas de una capa lineal de salida."""
+    """Capas ocultas Linear, ReLU y Dropout, y una capa lineal de salida."""
 
     def __init__(self, in_dim: int, n_classes: int, hidden: tuple[int, ...] = (512,),
                  dropout: float = 0.3):
@@ -35,10 +32,10 @@ class MLP(nn.Module):
         self.net = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Aplica la red sin convertir a densas las entradas dispersas (TF-IDF).
+        """Pasa el lote por la red sin densificar las entradas dispersas.
 
-        Cada documento tiene muy pocos términos no nulos, así que la primera capa se
-        calcula como producto disperso, mucho más rápido y ligero que densificar el lote.
+        Con TF-IDF cada documento tiene muy pocos términos, así que el producto disperso
+        es mucho más rápido.
         """
         if x.is_sparse:
             first = self.net[0]
@@ -64,7 +61,7 @@ class TrainConfig:
 
 @dataclass
 class TrainResult:
-    """Modelo con los pesos de la mejor época y la historia del entrenamiento."""
+    """Modelo con los pesos de la mejor época y el historial de entrenamiento."""
 
     model: MLP
     best_epoch: int
@@ -74,11 +71,10 @@ class TrainResult:
 
 
 def class_weights(y: np.ndarray, n_classes: int) -> torch.Tensor:
-    """Pesos inversamente proporcionales a la frecuencia de cada clase en train.
+    """Pesos inversos a la frecuencia de cada clase en train.
 
     Es la fórmula de `class_weight="balanced"` de scikit-learn,
-    n_muestras / (n_clases · n_muestras_de_la_clase), con la que todas las clases
-    pesan lo mismo en la pérdida total.
+    n_muestras / (n_clases · n_muestras_de_la_clase).
     """
     counts = np.bincount(y, minlength=n_classes).astype(np.float64)
     w = len(y) / (n_classes * np.maximum(counts, 1))
@@ -86,9 +82,9 @@ def class_weights(y: np.ndarray, n_classes: int) -> torch.Tensor:
 
 
 def _to_tensor(x, device: torch.device) -> torch.Tensor:
-    """Convierte un lote de scipy/numpy en tensor de PyTorch en el dispositivo.
+    """Pasa un lote de scipy o numpy a tensor de PyTorch en el dispositivo.
 
-    Las matrices dispersas se mantienen dispersas (formato COO de PyTorch).
+    Las matrices dispersas siguen siendo dispersas (COO).
     """
     if sparse.issparse(x):
         x = x.tocsr(copy=True)
@@ -96,8 +92,7 @@ def _to_tensor(x, device: torch.device) -> torch.Tensor:
         coo = x.tocoo()
         idx = torch.from_numpy(np.vstack([coo.row, coo.col]).astype(np.int64))
         val = torch.from_numpy(coo.data.astype(np.float32))
-        # Tras sum_duplicates el tensor es coalescente por construcción y no
-        # hace falta que PyTorch lo compruebe.
+        # Tras sum_duplicates ya es coalescente, no hace falta que PyTorch lo compruebe
         return torch.sparse_coo_tensor(idx, val, coo.shape, check_invariants=False,
                                        is_coalesced=True).to(device)
     return torch.from_numpy(np.asarray(x, dtype=np.float32)).to(device)
@@ -118,9 +113,8 @@ def train_mlp(x_train, y_train: np.ndarray, x_val, y_val: np.ndarray, n_classes:
               cfg: TrainConfig, device: torch.device) -> TrainResult:
     """Entrena la red con parada temprana sobre la macro-F1 de validación.
 
-    Las etiquetas deben venir codificadas como enteros 0..n_classes-1. Los
-    lotes se barajan con un generador con semilla para que el entrenamiento sea
-    reproducible.
+    Las etiquetas van de 0 a n_classes-1. Los lotes se barajan con semilla para poder
+    repetir el entrenamiento.
     """
     torch.manual_seed(cfg.seed)
     gen = np.random.default_rng(cfg.seed)

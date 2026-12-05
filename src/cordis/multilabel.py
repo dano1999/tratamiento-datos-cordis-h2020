@@ -1,14 +1,7 @@
-"""Clasificación multietiqueta de nivel 2: predecir todas las disciplinas de cada proyecto.
+"""Extensión multietiqueta, que predice todas las disciplinas de nivel 2 de cada proyecto.
 
-El proyecto básico reduce cada proyecto a una disciplina, aunque la mayoría
-tiene varias. Aquí se entrena un clasificador binario por disciplina
-(one-vs-rest) y se predicen las disciplinas cuya puntuación alcanza un umbral
-común, elegido en validación. Si ninguna lo alcanza se predice la de mayor
-puntuación, porque todo proyecto tiene al menos una.
-
-Las métricas se calculan con los recuentos por disciplina, lo que hace rápido
-el bootstrap y permite evaluar igual los modelos de etiqueta única, como
-conjuntos de una sola disciplina.
+Un clasificador binario por disciplina y un umbral común elegido en validación. Si
+ninguna lo alcanza se predice la más probable, porque todo proyecto tiene al menos una.
 """
 from __future__ import annotations
 
@@ -20,9 +13,8 @@ from sklearn.multiclass import OneVsRestClassifier
 
 from cordis.models import build_estimator
 
-# Umbrales que se prueban en validación. Las probabilidades (regresión
-# logística, softmax del fine-tuning) van de 0 a 1, y las puntuaciones de la SVM
-# son distancias al hiperplano, con 0 como frontera por defecto.
+# Umbrales que se prueban en validación. Las probabilidades van de 0 a 1 y los
+# márgenes de la SVM tienen el 0 como frontera.
 THRESHOLD_GRID = {
     "proba": np.round(np.arange(0.01, 0.951, 0.01), 2),
     "margin": np.round(np.arange(-1.0, 1.001, 0.02), 2),
@@ -33,7 +25,7 @@ SCORE_KIND = {"logreg": "proba", "linsvc": "margin"}
 def label_matrix(label_lists: Iterable[Iterable[int]], classes: np.ndarray) -> np.ndarray:
     """Matriz binaria proyectos × disciplinas con un 1 en cada disciplina del proyecto.
 
-    Las disciplinas que no están en `classes` se ignoran.
+    Las que no están en `classes` se ignoran.
     """
     idx = {c: i for i, c in enumerate(classes)}
     y = np.zeros((len(label_lists), len(classes)), dtype=np.uint8)
@@ -45,7 +37,7 @@ def label_matrix(label_lists: Iterable[Iterable[int]], classes: np.ndarray) -> n
 
 
 def single_to_matrix(y_pred: np.ndarray, n_classes: int) -> np.ndarray:
-    """Convierte predicciones de etiqueta única en conjuntos de una sola disciplina."""
+    """Pasa predicciones de etiqueta única a conjuntos de una sola disciplina."""
     out = np.zeros((len(y_pred), n_classes), dtype=np.uint8)
     out[np.arange(len(y_pred)), y_pred] = 1
     return out
@@ -54,8 +46,7 @@ def single_to_matrix(y_pred: np.ndarray, n_classes: int) -> np.ndarray:
 def fit_scores(model: str, params: dict, x: dict, y_train: np.ndarray) -> dict[str, np.ndarray]:
     """Entrena un clasificador binario por disciplina y puntúa validación y test.
 
-    La regresión logística devuelve probabilidades y la SVM márgenes de decisión.
-    En los dos casos, más alto significa más probable.
+    La logística da probabilidades y la SVM márgenes. En los dos, más alto es más probable.
     """
     clf = OneVsRestClassifier(build_estimator(model, params, dense=False)).fit(x["train"], y_train)
     score = clf.predict_proba if model == "logreg" else clf.decision_function
@@ -63,7 +54,7 @@ def fit_scores(model: str, params: dict, x: dict, y_train: np.ndarray) -> dict[s
 
 
 def predict_sets(scores: np.ndarray, threshold: float) -> np.ndarray:
-    """Disciplinas cuya puntuación alcanza el umbral, con al menos una por proyecto."""
+    """Disciplinas que alcanzan el umbral, con al menos una por proyecto."""
     pred = (scores >= threshold).astype(np.uint8)
     empty = pred.sum(axis=1) == 0
     pred[empty, scores[empty].argmax(axis=1)] = 1
@@ -79,21 +70,16 @@ def _counts(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[np.ndarray, np.ndar
 
 
 def _f1(tp, fp, fn) -> np.ndarray:
-    """F1 a partir de los recuentos, que vale 0 cuando no hay ni aciertos ni errores."""
+    """F1 a partir de los recuentos (0 si no hay aciertos ni errores)."""
     den = 2 * tp + fp + fn
     return np.divide(2 * tp, den, out=np.zeros(np.shape(tp), dtype=float), where=den > 0)
 
 
 def ml_scores(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
-    """Métricas multietiqueta.
+    """Macro, micro y samples F1, subset accuracy y número medio de disciplinas predichas.
 
-    - macro_f1: media de la F1 de cada disciplina (todas pesan igual).
-    - micro_f1: F1 sobre todas las decisiones proyecto-disciplina juntas, que
-      dominan las disciplinas frecuentes.
-    - samples_f1: F1 de cada proyecto entre su conjunto real y el predicho,
-      promediada sobre los proyectos.
-    - subset_accuracy: proporción de proyectos con el conjunto exacto.
-    - mean_labels: número medio de disciplinas predichas por proyecto.
+    La macro-F1 pesa igual cada disciplina, la micro-F1 la dominan las frecuentes y
+    la subset accuracy solo cuenta los proyectos con el conjunto exacto.
     """
     tp, fp, fn = _counts(y_true, y_pred)
     inter = (y_true & y_pred).sum(axis=1)
@@ -113,7 +99,7 @@ def per_class_f1(y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
 
 
 def choose_threshold(scores: np.ndarray, y_true: np.ndarray, grid: np.ndarray) -> tuple[float, pd.DataFrame]:
-    """Primer umbral con la mejor macro-F1 en validación y la curva completa de métricas."""
+    """Umbral con mejor macro-F1 en validación (el primero si hay empate) y la curva completa."""
     rows = [{"threshold": float(t), **ml_scores(y_true, predict_sets(scores, t))} for t in grid]
     curve = pd.DataFrame(rows)
     best = float(curve.loc[curve["macro_f1"].idxmax(), "threshold"])
@@ -122,11 +108,10 @@ def choose_threshold(scores: np.ndarray, y_true: np.ndarray, grid: np.ndarray) -
 
 def bootstrap_ml(y_true: np.ndarray, preds: dict[str, np.ndarray], pairs: list[tuple[str, str]],
                  n_boot: int = 1000, seed: int = 42) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Intervalos de confianza por sistema y diferencias pareadas entre pares de sistemas.
+    """IC de cada sistema y diferencias pareadas entre pares de sistemas.
 
-    Todos los sistemas se miden sobre las mismas muestras bootstrap. Cada par
-    (a, b) da la diferencia a − b en las cuatro métricas con su IC 95 %, y es
-    significativa si el intervalo no contiene el cero.
+    Todos se miden en las mismas muestras. Cada par (a, b) da a - b en las cuatro
+    métricas con su IC 95 %.
     """
     rng = np.random.default_rng(seed)
     n = len(y_true)

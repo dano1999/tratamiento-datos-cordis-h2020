@@ -1,15 +1,7 @@
-"""Calcula los embeddings contextuales de los resúmenes con un Transformer congelado.
+"""Embeddings de los resúmenes con un Transformer congelado.
 
-Se usa el texto original, sin el preprocesamiento de TF-IDF y Word2Vec: el
-Transformer necesita las frases completas para interpretar cada palabra según
-su contexto.
-
-Entrada : data/processed/dataset.parquet
-Salida  : data/processed/emb_<modelo>.npy   (una fila por proyecto, mismo orden que el dataset)
-          results/contextual_summary_<modelo>.json
-          figures/contextual_token_lengths.png
-
-Uso:  python scripts/05_contextual_embeddings.py [--model roberta-base] [--batch-size 32]
+Usa el texto original, porque el modelo necesita las frases completas.
+Uso: python scripts/05_contextual_embeddings.py [--model roberta-base] [--batch-size 32]
 """
 from __future__ import annotations
 
@@ -26,12 +18,12 @@ from cordis.data import load_dataset
 
 
 def slug(model_name: str) -> str:
-    """Nombre de fichero a partir del nombre del modelo (p. ej. org/modelo-x.y -> modelo-x_y)."""
+    """Convierte el nombre del modelo en nombre de fichero (org/modelo-x.y -> modelo-x_y)."""
     return model_name.split("/")[-1].replace(".", "_")
 
 
 def plot_lengths(lengths: np.ndarray, limit: int, model_name: str) -> None:
-    """Histograma de la longitud en tokens, con el límite del modelo marcado."""
+    """Histograma de la longitud en tokens con el límite del modelo marcado."""
     plots.setup()
     fig, ax = plt.subplots(figsize=(7, 3.4))
     ax.hist(np.minimum(lengths, 800), bins=np.arange(0, 820, 20), color=plots.SEQUENTIAL,

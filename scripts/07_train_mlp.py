@@ -1,15 +1,7 @@
-"""Selección de hiperparámetros de la red neuronal (PyTorch) en validación.
+"""Búsqueda de hiperparámetros de la red en PyTorch, en validación.
 
-Se entrena la red con cada representación y cada combinación de la rejilla,
-con parada temprana sobre la macro-F1 de validación. TF-IDF usa la
-configuración del vectorizador que mejor funcionó con scikit-learn. El test
-no se usa.
-
-Entrada : data/processed/*, results/sklearn_best.json
-Salida  : results/mlp_selection.csv, results/mlp_best.json, results/mlp_history.csv
-          figures/mlp_learning_curves.png
-
-Uso:  python scripts/07_train_mlp.py [--quick]
+TF-IDF usa el mejor vectorizador de scikit-learn. El test no se toca.
+Uso: python scripts/07_train_mlp.py [--quick]
 """
 from __future__ import annotations
 
@@ -31,8 +23,8 @@ REPRESENTATIONS = ["tfidf", "w2v_mean", "w2v_tfidf", "roberta"]
 REP_LABELS = {"tfidf": "TF-IDF", "w2v_mean": "Word2Vec (media)",
               "w2v_tfidf": "Word2Vec (media TF-IDF)", "roberta": "RoBERTa congelado"}
 
-# Las capas de 1024 y la arquitectura de dos capas se añadieron porque, solo con
-# 256 y 512, las redes sobre vectores densos tenían el óptimo en la más grande.
+# Las capas de 1024 y la de dos capas se añadieron porque con 256 y 512 las redes
+# sobre vectores densos tenían el óptimo en la más grande.
 GRID = [
     {"hidden": hidden, "dropout": dropout, "class_weighted": weighted}
     for hidden in ((256,), (512,), (1024,), (512, 256))
@@ -41,7 +33,7 @@ GRID = [
 
 
 def best_tfidf_params() -> dict:
-    """Configuración de TF-IDF con mejor macro-F1 en validación según scikit-learn."""
+    """Configuración de TF-IDF que mejor funcionó con scikit-learn en validación."""
     path = config.RESULTS_DIR / "sklearn_best.json"
     if not path.exists():
         raise FileNotFoundError("Falta results/sklearn_best.json: ejecuta antes 06_select_sklearn.py")

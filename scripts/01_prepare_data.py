@@ -1,10 +1,6 @@
-"""Construye la variable objetivo y la partición train/val/test.
+"""Construye la etiqueta de nivel 2 y 1 y la partición train/val/test.
 
-Entrada : data/raw/projects.xlsx, data/raw/SciVocCodes.xlsx
-Salida  : data/processed/dataset.parquet   (todo lo demás parte de aquí)
-          results/labels_l2.csv, results/labels_l1.csv, results/split_sizes.csv
-
-Uso:  python scripts/01_prepare_data.py [--rule first_valid|first_code]
+Uso: python scripts/01_prepare_data.py [--rule first_valid|first_code]
 """
 from __future__ import annotations
 

@@ -1,8 +1,7 @@
-"""Representaciones vectoriales de los resúmenes: TF-IDF y Word2Vec.
+"""Representaciones TF-IDF y Word2Vec de los resúmenes.
 
-Todo lo que se aprende de los datos (vocabulario, IDF, embeddings) se ajusta
-solo con entrenamiento y se aplica sin cambios a validación y test, para no
-filtrar información de las particiones de evaluación.
+Vocabulario, IDF y embeddings se aprenden solo con train y se aplican tal cual a
+validación y test.
 """
 from __future__ import annotations
 
@@ -17,23 +16,19 @@ from cordis import config
 
 
 def join_tokens(tokens: Sequence[Sequence[str]]) -> list[str]:
-    """Une las listas de lemas en cadenas separadas por espacios.
+    """Une cada lista de lemas en una cadena separada por espacios.
 
-    Así los vectorizadores de scikit-learn trabajan sobre el texto ya
-    preprocesado sin volver a tokenizarlo.
+    Así los vectorizadores de scikit-learn no vuelven a tokenizar.
     """
     return [" ".join(t) for t in tokens]
 
 
 def make_tfidf(min_df: int = 5, max_df: float = 0.5, ngram_range: tuple[int, int] = (1, 1),
                sublinear_tf: bool = True, max_features: int | None = None) -> TfidfVectorizer:
-    """Crea un vectorizador TF-IDF para texto ya lematizado.
+    """Vectorizador TF-IDF para texto ya lematizado.
 
-    `max_df` elimina los términos presentes en una fracción muy alta de
-    documentos, que en este corpus son expresiones propias del género
-    («project», «research», «new») y no ayudan a distinguir disciplinas.
-    `sublinear_tf` usa 1 + log(tf) para que un término repetido muchas veces no
-    domine el vector del documento.
+    `max_df` quita términos demasiado comunes («project», «research», «new») y
+    `sublinear_tf` usa 1 + log(tf) para que un término repetido no domine el vector.
     """
     return TfidfVectorizer(
         lowercase=False, token_pattern=r"\S+", min_df=min_df, max_df=max_df,
@@ -43,10 +38,10 @@ def make_tfidf(min_df: int = 5, max_df: float = 0.5, ngram_range: tuple[int, int
 
 
 def _stable_hash(text: str) -> int:
-    """Hash determinista para inicializar los vectores de Word2Vec.
+    """Hash determinista para inicializar Word2Vec.
 
-    gensim usa por defecto el `hash` de Python, que cambia entre ejecuciones.
-    Con este hash, la misma semilla da siempre los mismos embeddings.
+    El `hash` de Python cambia entre ejecuciones. Con este, la misma semilla da
+    siempre los mismos vectores.
     """
     return zlib.crc32(text.encode("utf-8"))
 
@@ -54,10 +49,9 @@ def _stable_hash(text: str) -> int:
 def train_word2vec(train_tokens: Sequence[Sequence[str]], vector_size: int = 200,
                    window: int = 5, min_count: int = 5, sg: int = 1, epochs: int = 10,
                    workers: int = 1, seed: int = config.SEED) -> Word2Vec:
-    """Entrena Word2Vec (skip-gram por defecto) solo con los resúmenes de entrenamiento.
+    """Entrena Word2Vec (skip-gram por defecto) solo con los resúmenes de train.
 
-    Con `workers=1` el resultado es exactamente reproducible, y con más hilos es
-    más rápido, pero el orden de las actualizaciones varía entre ejecuciones.
+    Con `workers=1` es exactamente reproducible. Con más hilos va más rápido, pero varía.
     """
     return Word2Vec(
         sentences=[list(t) for t in train_tokens], vector_size=vector_size, window=window,
@@ -68,12 +62,10 @@ def train_word2vec(train_tokens: Sequence[Sequence[str]], vector_size: int = 200
 
 def doc_vectors(tokens: Sequence[Sequence[str]], w2v: Word2Vec,
                 weighting: str = "mean", tfidf: TfidfVectorizer | None = None) -> np.ndarray:
-    """Representa cada documento como la media de los vectores de sus palabras.
+    """Vector de cada documento como media de los vectores de sus palabras.
 
-    Con weighting="mean" es la media simple, y con weighting="tfidf", la media
-    ponderada por el peso TF-IDF de cada palabra, que necesita un vectorizador de
-    unigramas ajustado con entrenamiento. Las palabras sin embedding se omiten y
-    un documento sin ninguna queda como vector de ceros.
+    weighting="mean" es la media simple y "tfidf" la pondera con un TF-IDF de unigramas.
+    Las palabras sin vector se ignoran y un documento sin ninguna queda a ceros.
     """
     vocab = w2v.wv.index_to_key
     emb = w2v.wv.vectors.astype(np.float32)
@@ -84,7 +76,7 @@ def doc_vectors(tokens: Sequence[Sequence[str]], w2v: Word2Vec,
     elif weighting == "tfidf":
         if tfidf is None:
             raise ValueError("weighting='tfidf' necesita un TfidfVectorizer ajustado")
-        # Pesos TF-IDF restringidos a las palabras que también tienen embedding
+        # Pesos TF-IDF solo de las palabras que tienen vector
         tf_vocab = tfidf.vocabulary_
         cols = np.array([tf_vocab.get(w, -1) for w in vocab])
         keep = cols >= 0
@@ -100,7 +92,7 @@ def doc_vectors(tokens: Sequence[Sequence[str]], w2v: Word2Vec,
 
 
 def oov_stats(tokens: Sequence[Sequence[str]], w2v: Word2Vec) -> dict:
-    """Mide qué fracción de tokens no tiene embedding y cuántos documentos quedan vacíos."""
+    """Fracción de tokens sin embedding y número de documentos que se quedan vacíos."""
     vocab = w2v.wv.key_to_index
     n_tok = n_oov = n_empty = 0
     for doc in tokens:

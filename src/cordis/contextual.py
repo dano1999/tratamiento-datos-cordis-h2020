@@ -1,9 +1,7 @@
-"""Embeddings contextuales con un Transformer preentrenado y congelado.
+"""Embeddings de un Transformer congelado, usado solo para extraer características.
 
-El modelo solo extrae características. Cada resumen, sin preprocesar, se
-convierte en la media de los vectores de salida de sus tokens (mean pooling).
-Los resúmenes de más de 512 tokens se parten en trozos consecutivos y la
-media se hace sobre todos sus tokens, así que no se pierde texto.
+Cada resumen es la media de los vectores de sus tokens (mean pooling). Los que pasan
+de 512 tokens se trocean para no perder texto.
 """
 from __future__ import annotations
 
@@ -16,18 +14,18 @@ from transformers import AutoModel, AutoTokenizer
 
 
 def pick_device() -> torch.device:
-    """Usa la GPU si está disponible y, si no, la CPU."""
+    """Devuelve la GPU si hay una disponible y, si no, la CPU."""
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def token_lengths(texts: Sequence[str], tokenizer) -> np.ndarray:
-    """Número de tokens de cada texto según el tokenizador, sin tokens especiales."""
+    """Número de tokens de cada texto, sin contar los especiales."""
     ids = tokenizer(list(texts), add_special_tokens=False, truncation=False)["input_ids"]
     return np.array([len(x) for x in ids])
 
 
 def _make_chunks(ids: list[list[int]], window: int) -> list[tuple[int, list[int]]]:
-    """Divide cada documento en trozos de como máximo `window` tokens."""
+    """Parte cada documento en trozos de como mucho `window` tokens."""
     chunks = []
     for doc, seq in enumerate(ids):
         if not seq:
@@ -44,9 +42,8 @@ def embed_documents(texts: Sequence[str], tokenizer, model, batch_size: int = 32
                     fp16: bool = True) -> tuple[np.ndarray, dict]:
     """Calcula un vector por documento con el modelo congelado.
 
-    Los trozos se ordenan por longitud antes de agruparlos en lotes para que el
-    relleno (padding) sea mínimo, y el resultado se devuelve en el orden original.
-    En GPU se usa precisión mixta (fp16) para ahorrar memoria y tiempo.
+    Los trozos se agrupan por longitud para rellenar lo mínimo y en GPU se usa fp16.
+    El resultado vuelve en el orden original.
     """
     device = device or pick_device()
     model.to(device).eval()
@@ -102,7 +99,7 @@ def embed_documents(texts: Sequence[str], tokenizer, model, batch_size: int = 32
 
 
 def load_frozen(model_name: str):
-    """Carga el tokenizador y el modelo preentrenado (se descargan la primera vez)."""
+    """Carga el tokenizador y el modelo (la primera vez se descargan)."""
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModel.from_pretrained(model_name)
     for p in model.parameters():

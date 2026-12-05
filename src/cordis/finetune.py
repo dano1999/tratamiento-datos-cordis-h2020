@@ -1,10 +1,7 @@
 """Fine-tuning de un Transformer preentrenado para la clasificación de nivel 2.
 
-A diferencia de los embeddings congelados, aquí se actualizan todos los pesos
-con las etiquetas del problema. El bucle está escrito en PyTorch: entropía
-cruzada ponderada por clase, AdamW, calentamiento y decaimiento lineal de la
-tasa de aprendizaje, precisión mixta en GPU y elección de la mejor época por
-macro-F1 en validación.
+Se ajustan todos los pesos con pérdida ponderada por clase, AdamW, calentamiento y
+decaimiento lineal y precisión mixta. Se queda la época con mejor macro-F1 en validación.
 """
 from __future__ import annotations
 
@@ -23,7 +20,7 @@ from cordis.nn import class_weights
 
 @dataclass
 class FinetuneConfig:
-    """Hiperparámetros del fine-tuning (valores habituales para modelos base)."""
+    """Hiperparámetros del fine-tuning (valores habituales en modelos base)."""
 
     model_name: str = "roberta-base"
     max_length: int = 512
@@ -39,7 +36,7 @@ class FinetuneConfig:
 
 @dataclass
 class FinetuneResult:
-    """Mejor época, sus métricas de validación, la historia del entrenamiento y su duración."""
+    """Mejor época, sus métricas de validación, el historial y la duración."""
 
     best_epoch: int
     best_val: dict
@@ -48,19 +45,18 @@ class FinetuneResult:
 
 
 def encode(texts: list[str], tokenizer, max_length: int) -> list[list[int]]:
-    """Tokeniza los resúmenes una sola vez, truncando a la longitud máxima del modelo.
+    """Tokeniza los resúmenes una vez, truncando a la longitud máxima del modelo.
 
-    Casi ningún resumen supera los 512 tokens de roberta-base, así que truncar
-    apenas pierde texto.
+    Casi ningún resumen pasa de 512 tokens, así que apenas se pierde texto.
     """
     return tokenizer(texts, truncation=True, max_length=max_length)["input_ids"]
 
 
 def make_loader(ids: list[list[int]], labels: np.ndarray | None, pad_id: int,
                 batch_size: int, shuffle: bool, seed: int) -> DataLoader:
-    """Lotes con relleno dinámico: cada lote se rellena solo hasta su secuencia más larga.
+    """Cargador con relleno dinámico, cada lote solo hasta su secuencia más larga.
 
-    Sin etiquetas (`labels=None`) se usa -1 como etiqueta de relleno.
+    Si `labels` es None, se usa -1 como etiqueta.
     """
 
     def collate(batch):
@@ -79,7 +75,7 @@ def make_loader(ids: list[list[int]], labels: np.ndarray | None, pad_id: int,
 
 
 def _amp_dtype(device: torch.device) -> torch.dtype | None:
-    """bf16 si la GPU lo soporta (más estable que fp16), fp16 si no, nada en CPU."""
+    """bf16 si la GPU lo soporta (es más estable), fp16 si no, y nada en CPU."""
     if device.type != "cuda":
         return None
     return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
@@ -101,7 +97,7 @@ def predict_proba(model, loader: DataLoader, device: torch.device) -> np.ndarray
 def finetune(model, train_loader: DataLoader, val_loader: DataLoader, y_train: np.ndarray,
              y_val: np.ndarray, n_classes: int, cfg: FinetuneConfig,
              device: torch.device, log=print) -> FinetuneResult:
-    """Ajusta el modelo y lo deja con los pesos de la época de mejor macro-F1 en validación."""
+    """Entrena el modelo y lo deja con los pesos de la época con mejor macro-F1 en validación."""
     torch.manual_seed(cfg.seed)
     model.to(device)
     weights = class_weights(y_train, n_classes).to(device) if cfg.class_weighted else None

@@ -1,10 +1,6 @@
-"""Lematiza los resúmenes con spaCy y guarda los tokens para no repetir el proceso.
+"""Lematiza los resúmenes con spaCy y guarda los tokens para no repetirlo.
 
-Entrada : data/processed/dataset.parquet
-Salida  : data/processed/tokens.parquet  (projectID, split, tokens)
-          results/preprocess_summary.json, results/preprocess_examples.md
-
-Uso:  python scripts/03_preprocess.py [--n-process 4]
+Uso: python scripts/03_preprocess.py [--n-process 4]
 """
 from __future__ import annotations
 
@@ -56,7 +52,7 @@ def main() -> None:
         json.dump(summary, f, indent=2, ensure_ascii=False)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
-    # Dos ejemplos de entrenamiento, antes y después, para el informe
+    # Dos ejemplos de train antes y después de lematizar
     rng = np.random.default_rng(config.SEED)
     idx = rng.choice(np.flatnonzero((ds["split"] == "train").to_numpy()), 2, replace=False)
     lines = ["# Ejemplos de preprocesamiento (partición de entrenamiento)\n"]

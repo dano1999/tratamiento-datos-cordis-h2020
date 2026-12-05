@@ -1,4 +1,4 @@
-"""Estilo común de las figuras (PNG estáticos que se enlazan en el README)."""
+"""Estilo común de las figuras del README."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,14 +7,14 @@ import matplotlib.pyplot as plt
 
 from cordis import config
 
-# Paleta categórica de orden fijo (no se recicla).
+# Paleta de orden fijo para las series
 CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 SEQUENTIAL = "#257de0"  # magnitudes de una sola serie
 TEXT = "#191919"
 TEXT_2 = "#666666"
 GRID = "#e6e6e6"
 
-# Las 6 áreas de nivel 1, siempre con el mismo color en todas las figuras.
+# Cada área de nivel 1 tiene siempre el mismo color
 L1_ORDER = [
     "natural sciences", "engineering and technology", "social sciences",
     "medical and health sciences", "humanities", "agricultural sciences",
@@ -37,7 +37,7 @@ def setup() -> None:
 
 
 def save(fig, name: str) -> Path:
-    """Guarda la figura en figures/ con el nombre dado, la cierra y devuelve la ruta."""
+    """Guarda la figura en figures/, la cierra y devuelve la ruta."""
     config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     path = config.FIGURES_DIR / name
     fig.savefig(path)

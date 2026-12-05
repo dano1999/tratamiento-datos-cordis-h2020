@@ -1,28 +1,7 @@
 """Evaluación final en test de los modelos de etiqueta única.
 
-Todas las configuraciones se eligieron antes en validación, y aquí el test se
-usa una sola vez para medirlas.
-
-1. Reentrena con train la mejor configuración de cada representación y modelo
-   y predice test. El fine-tuning ya guardó sus probabilidades de test.
-2. Calcula macro-F1 y accuracy con intervalos al 95 % por bootstrap (y la
-   weighted-F1 como valor puntual), y compara cada sistema con el de
-   referencia, el mejor en validación, mediante bootstrap pareado.
-3. Desglose por clase, matriz de confusión y análisis de errores del sistema
-   de referencia: errores entre categorías hermanas y errores en los que la
-   clase predicha era otra de las categorías del proyecto.
-4. Nivel 1: reentrena con las 6 clases la mejor configuración de cada
-   representación. El fine-tuning no se reentrena: su nivel 1 se obtiene de
-   sus predicciones de nivel 2.
-
-Entrada : data/processed/*, results/sklearn_best.json, results/mlp_best.json,
-          data/processed/finetune_probs_{val,test}.npy (opcional)
-Salida  : results/test_*.csv, results/per_class_f1.csv, results/level1_results.csv,
-          results/top_confusions.csv, results/error_analysis.json
-          figures/test_comparison.png, figures/per_class_f1.png,
-          figures/confusion_matrix.png, figures/level1_vs_level2.png
-
-Uso:  python scripts/09_evaluate.py [--n-boot 1000] [--n-jobs 8]
+Reentrena lo elegido en validación, mide el test con bootstrap y repite en nivel 1.
+Uso: python scripts/09_evaluate.py [--n-boot 1000] [--n-jobs 8]
 """
 from __future__ import annotations
 
@@ -56,7 +35,7 @@ MODEL_LABELS = {"linsvc": "SVM lineal", "logreg": "Regresión logística", "mlp"
 # Representaciones y entrenamiento de los sistemas
 # ----------------------------------------------------------------------------
 def get_features(rep: str, rep_params: dict, masks: dict, texts, cache: dict) -> dict:
-    """Representación de entrada de cada partición, ajustada solo con train."""
+    """Entrada de cada partición, ajustada solo con train."""
     key = (rep, json.dumps(rep_params, sort_keys=True))
     if key not in cache:
         if rep == "tfidf":
@@ -75,7 +54,7 @@ def fit_sklearn(model: str, params: dict, x: dict, y_train: np.ndarray, dense: b
 
 def fit_mlp(cfg_dict: dict, x: dict, y_train: np.ndarray, y_val: np.ndarray,
             n_classes: int, device) -> dict:
-    """Reentrena la red con su configuración ganadora (misma semilla) y predice val y test."""
+    """Reentrena la red ganadora con la misma semilla y predice validación y test."""
     cfg = TrainConfig(**{**cfg_dict, "hidden": tuple(cfg_dict["hidden"])})
     res = train_mlp(x["train"], y_train, x["val"], y_val, n_classes, cfg, device)
     return {s: predict_proba(res.model, x[s], device).argmax(1) for s in ("val", "test")}
@@ -103,7 +82,7 @@ def plot_comparison(table: pd.DataFrame, baseline_f1: float) -> None:
 
 
 def plot_per_class(pc: pd.DataFrame, system_label: str) -> None:
-    """F1 por clase del sistema de referencia, coloreado por área de nivel 1."""
+    """F1 por clase del sistema de referencia, con el color de su área."""
     p = pc.sort_values("f1")
     fig, ax = plt.subplots(figsize=(8, 10))
     ax.barh(p["class"], p["f1"], color=[plots.L1_COLORS[a] for a in p["l1"]], height=0.75)
@@ -132,7 +111,7 @@ def plot_confusion(y_true, y_pred, names, l1_of, system_label: str) -> None:
     ax.set_xticks(range(k), [names[c] for c in order], rotation=90, fontsize=7)
     ax.set_yticks(range(k), [names[c] for c in order], fontsize=7)
     ax.grid(False)
-    # Líneas que separan las áreas de nivel 1: los errores dentro de un bloque son entre hermanas
+    # Separación de las áreas de nivel 1 (dentro de un bloque los errores son entre hermanas)
     groups = [l1_of[c] for c in order]
     for i in range(1, k):
         if groups[i] != groups[i - 1]:
@@ -266,7 +245,7 @@ def main() -> None:
     errors = {k: error_breakdown(yt, systems[k]["test"], parent, all_l2_test)
               for k in systems if k != "baseline"}
 
-    # --- 4. Nivel 1: mejor configuración de cada representación -------------------
+    # --- 4. Nivel 1 con la mejor configuración de cada representación -------------
     print("Nivel 1: reentrenando la mejor configuración de cada representación...")
     best_by_group: dict[str, str] = {}
     for k in systems:

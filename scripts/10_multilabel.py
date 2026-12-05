@@ -1,33 +1,7 @@
-"""Extensión: clasificación multietiqueta de nivel 2.
+"""Extensión multietiqueta de nivel 2.
 
-¿Cuánto rendimiento esconde la formulación de etiqueta única? Se comparan
-tres formas de predecir las disciplinas de nivel 2 de cada proyecto, todas
-evaluadas contra el conjunto completo de sus disciplinas:
-
-1. Etiqueta única: los modelos del proyecto básico, una disciplina.
-2. Etiqueta única con umbral: los mismos modelos, prediciendo todas las
-   disciplinas cuya puntuación alcanza un umbral elegido en validación.
-3. Multietiqueta: un clasificador binario por disciplina, entrenado con
-   todas las del proyecto y con umbral elegido en validación.
-
-Comparar 1 con 2 mide lo que se gana solo por predecir varias disciplinas, y
-2 con 3, lo que se gana además por entrenar con todas (cada sistema con sus
-propios hiperparámetros y umbral). Las formas 1 y 2 se aplican a la SVM con
-TF-IDF y, si están sus probabilidades, al fine-tuning.
-
-Hiperparámetros y umbrales se eligen en validación, y el test se evalúa una
-sola vez, con intervalos bootstrap y diferencias pareadas.
-
-Entrada : data/processed/dataset.parquet, data/processed/tokens.parquet,
-          results/sklearn_best.json,
-          data/processed/finetune_probs_{val,test}.npy (opcional)
-Salida  : results/multilabel_selection.csv, results/multilabel_test.csv,
-          results/multilabel_significance.csv, results/multilabel_per_class.csv,
-          results/multilabel_summary.json,
-          figures/multilabel_threshold.png, figures/multilabel_per_class.png,
-          figures/multilabel_cardinality.png
-
-Uso:  python scripts/10_multilabel.py [--n-jobs 12] [--n-boot 1000] [--quick]
+Compara etiqueta única, etiqueta única con umbral y multietiqueta sobre TF-IDF.
+Uso: python scripts/10_multilabel.py [--n-jobs 12] [--n-boot 1000] [--quick]
 """
 from __future__ import annotations
 
@@ -47,10 +21,8 @@ from cordis.multilabel import (
     ml_scores, per_class_f1, predict_sets, single_to_matrix,
 )
 
-# Rejilla de los clasificadores binarios, con los mismos modelos que el proyecto
-# básico. Los valores de C son más altos que allí porque, con la rejilla
-# original, el óptimo quedaba en el extremo superior, y con esta queda dentro
-# (la SVM se estabiliza entre C=3 y C=10).
+# Mismos modelos que en el proyecto básico, pero con C más altos, porque con la
+# rejilla original el óptimo quedaba en el extremo (la SVM se estabiliza entre C=3 y 10).
 GRID = {
     "linsvc": [{"C": c, "class_weight": w} for c in (0.3, 1.0, 3.0, 10.0) for w in (None, "balanced")],
     "logreg": [{"C": c, "class_weight": w} for c in (3.0, 10.0, 30.0) for w in (None, "balanced")],
@@ -74,7 +46,7 @@ COLORS = {
 
 
 def best_tfidf() -> tuple[dict, dict]:
-    """Configuración del vectorizador y del mejor modelo de etiqueta única con TF-IDF."""
+    """Vectorizador y mejor modelo de etiqueta única con TF-IDF."""
     best = json.loads((config.RESULTS_DIR / "sklearn_best.json").read_text(encoding="utf-8"))
     b = max((b for b in best if b["representation"] == "tfidf"), key=lambda b: b["val_macro_f1"])
     rep = {**b["rep_params"], "ngram_range": tuple(b["rep_params"]["ngram_range"])}
@@ -124,7 +96,7 @@ def plot_per_class(pc: pd.DataFrame, a: str, b: str) -> None:
 
 
 def plot_cardinality(y_true: np.ndarray, preds: dict[str, np.ndarray]) -> None:
-    """Número de disciplinas por proyecto: real frente a predicho."""
+    """Número de disciplinas por proyecto, real frente a predicho."""
     series = {"real": y_true, **preds}
     top = max(int(m.sum(axis=1).max()) for m in series.values())
     k = np.arange(1, top + 1)
@@ -172,7 +144,7 @@ def main() -> None:
     print(f"TF-IDF con la configuración ganadora: {rep}")
     x = tfidf_split(load_texts(), masks, **rep)
 
-    # --- 1. Etiqueta única: una disciplina y con umbral ----------------------------
+    # --- 1. Etiqueta única, con una disciplina y con umbral -----------------------
     systems: dict[str, dict] = {}
     thresholds: dict[str, float] = {}
     curves: dict[str, tuple[pd.DataFrame, float]] = {}
@@ -193,7 +165,7 @@ def main() -> None:
     else:
         print("Aviso: no hay probabilidades del fine-tuning; se evalúa sin él.")
 
-    # --- 2. Multietiqueta: búsqueda en validación ----------------------------------
+    # --- 2. Búsqueda multietiqueta en validación ----------------------------------
     grid = QUICK_GRID if args.quick else GRID
     jobs = [(m, p) for m, ps in grid.items() for p in ps]
     print(f"Entrenando {len(jobs)} configuraciones multietiqueta (39 clasificadores binarios cada una)...")
@@ -211,14 +183,13 @@ def main() -> None:
         thresholds[key], curves[key] = f["threshold"], (f["curve"], f["threshold"])
         best_ml[key] = {"params": f["params"], "threshold": f["threshold"], "val": f["val"]}
 
-    # --- 3. Test: métricas con intervalos y diferencias pareadas -------------------
+    # --- 3. Métricas de test con intervalos y diferencias pareadas ----------------
     val = {k: ml_scores(ym["val"], v["val"]) for k, v in systems.items()}
     reference = max(val, key=lambda k: val[k]["macro_f1"])
     print(f"Sistema de referencia (mejor macro-F1 en validación): {LABELS[reference]}")
     print(f"Bootstrap con {args.n_boot} remuestreos del test...")
-    # Pares comparados: la referencia frente a cada sistema y, para separar los dos
-    # efectos, cada modelo de etiqueta única con umbral frente al mismo modelo con
-    # una sola disciplina.
+    # La referencia contra cada sistema, y cada modelo con umbral contra el mismo modelo
+    # con una sola disciplina, para separar los dos efectos.
     pairs = [(reference, k) for k in systems if k != reference]
     pairs += [(f"su_{m}_thr", f"su_{m}_top1") for m in ("svm", "ft") if f"su_{m}_thr" in systems]
     ci, diffs = bootstrap_ml(ym["test"], {k: v["test"] for k, v in systems.items()}, pairs,
@@ -237,8 +208,8 @@ def main() -> None:
         pc[k] = per_class_f1(ym["test"], v["test"])
     pc.to_csv(config.RESULTS_DIR / "multilabel_per_class.csv", index=False)
 
-    # Acierto de la disciplina más probable dentro del conjunto real, para enlazar
-    # con la "accuracy con cualquier etiqueta" del análisis de errores.
+    # Cuántas veces la disciplina más probable está entre las reales, como la
+    # "accuracy con cualquier etiqueta" del análisis de errores.
     top1_any = {k: float((ym["test"] & systems[k.replace("_thr", "_top1")]["test"]).any(axis=1).mean())
                 for k in ("su_svm_top1", "su_ft_top1") if k in systems}
     summary = {"reference": reference, "mean_true_labels_test": float(ym["test"].sum(1).mean()),

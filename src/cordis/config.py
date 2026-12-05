@@ -1,8 +1,7 @@
-"""Configuración global del proyecto: rutas, partición y semilla.
+"""Rutas, partición y semilla comunes a todo el proyecto.
 
-Las rutas se resuelven desde la raíz del repositorio, así que los scripts
-funcionan igual desde cualquier carpeta. Si los Excel están en otro sitio,
-basta con definir la variable de entorno CORDIS_DATA_DIR.
+Las rutas parten de la raíz del repositorio. Si los Excel están en otra carpeta,
+se indica con la variable de entorno CORDIS_DATA_DIR.
 """
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-# Raíz del repositorio: src/cordis/config.py -> sube dos niveles
+# config.py está en src/cordis, así que la raíz queda dos niveles más arriba
 ROOT = Path(__file__).resolve().parents[2]
 
 RAW_DIR = Path(os.environ.get("CORDIS_DATA_DIR", ROOT / "data" / "raw"))
@@ -26,16 +25,15 @@ DATASET_PARQUET = PROCESSED_DIR / "dataset.parquet"
 
 SEED = 42
 
-# Proporciones de la partición (train / val / test)
+# Proporciones de train, validación y test
 VAL_SIZE = 0.15
 TEST_SIZE = 0.15
 
 
 def set_seed(seed: int = SEED) -> None:
-    """Fija las semillas de random, numpy y (si está instalado) torch.
+    """Fija las semillas de random, numpy y torch (si está instalado).
 
-    PYTHONHASHSEED solo afecta a los procesos que se lancen después, como los
-    trabajadores de joblib. El hash del proceso actual ya está fijado.
+    PYTHONHASHSEED solo afecta a los procesos que se lancen después, como los de joblib.
     """
     random.seed(seed)
     np.random.seed(seed)

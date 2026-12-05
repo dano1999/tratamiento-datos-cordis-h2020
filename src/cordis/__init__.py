@@ -1,1 +1,1 @@
-"""Clasificación temática de proyectos H2020 (CORDIS) — Tratamiento de Datos, MUIT UC3M."""
+"""Clasificación de los proyectos H2020 de CORDIS por disciplina científica."""

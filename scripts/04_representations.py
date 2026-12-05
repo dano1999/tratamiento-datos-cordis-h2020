@@ -1,15 +1,7 @@
-"""Construye las representaciones TF-IDF y Word2Vec y mide sus propiedades.
+"""Construye TF-IDF y Word2Vec y saca sus cifras para el informe.
 
-TF-IDF se calcula aquí con la configuración de partida solo para describirlo
-(tamaño del vocabulario, dispersión). Sus hiperparámetros definitivos se
-eligen en validación junto con cada modelo. Word2Vec, que es lo costoso, se
-entrena una sola vez con los resúmenes de entrenamiento y se guarda.
-
-Entrada : data/processed/dataset.parquet, data/processed/tokens.parquet
-Salida  : data/processed/w2v.model, data/processed/w2v_mean.npy, data/processed/w2v_tfidf.npy
-          results/representations_summary.json
-
-Uso:  python scripts/04_representations.py
+TF-IDF aquí solo se describe, se elige en validación. Word2Vec se entrena una vez.
+Uso: python scripts/04_representations.py
 """
 from __future__ import annotations
 

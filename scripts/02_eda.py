@@ -1,15 +1,7 @@
-"""Análisis exploratorio del conjunto de datos y de la variable objetivo.
+"""Análisis exploratorio del dataset y de la etiqueta.
 
-Entrada : data/raw/projects.xlsx (descripción general) y data/processed/dataset.parquet
-Salida  : figures/eda_*.png  y  results/eda_*.{csv,json,md}
-
-Las estadísticas de vocabulario (términos frecuentes, nube de palabras,
-términos por área) y los ejemplos por área y por disciplina se calculan solo con
-entrenamiento. Las distribuciones de etiquetas, longitudes, años y países, y
-la lista de resúmenes muy cortos, usan todo el dataset: son descriptivas y no
-se ajusta nada con ellas.
-
-Uso:  python scripts/02_eda.py
+El vocabulario y los ejemplos salen solo de train. Lo demás es descriptivo y usa todo.
+Uso: python scripts/02_eda.py
 """
 from __future__ import annotations
 
@@ -51,10 +43,10 @@ train = get_split(ds, "train")
 out["dataset_rows"] = len(ds)
 
 # -----------------------------------------------------------------------------
-# 2. Variable objetivo: distribución, desbalance y baseline
+# 2. Variable objetivo, desbalance y baseline
 # -----------------------------------------------------------------------------
 def imbalance(counts: pd.Series) -> dict:
-    """Medidas de desbalance de una distribución de clases y el baseline de la clase mayoritaria."""
+    """Medidas de desbalance y baseline de la clase mayoritaria."""
     p = counts / counts.sum()
     k = len(counts)
     pmax = p.max()
@@ -64,7 +56,7 @@ def imbalance(counts: pd.Series) -> dict:
         "min_class": counts.idxmin(), "min_n": int(counts.min()),
         "ratio_max_min": round(float(counts.max() / counts.min()), 1),
         "normalized_entropy": round(float(-(p * np.log(p)).sum() / np.log(k)), 3),
-        # Clasificador que predice siempre la clase mayoritaria:
+        # Baseline que predice siempre la clase mayoritaria
         "baseline_accuracy": round(float(pmax), 4),
         "baseline_macro_f1": round(float(2 * pmax / (1 + pmax) / k), 4),
     }
@@ -78,7 +70,7 @@ print("Nivel 1:", out["imbalance_l1"])
 
 l2_to_l1 = ds.drop_duplicates("label_l2_name").set_index("label_l2_name")["label_l1_name"]
 
-# Figura: 39 clases de nivel 2, coloreadas por su área de nivel 1
+# Figura de las 39 clases de nivel 2, con el color de su área de nivel 1
 fig, ax = plt.subplots(figsize=(8, 10))
 c2s = c2.sort_values()
 colors = [plots.L1_COLORS[l2_to_l1[n]] for n in c2s.index]
@@ -94,7 +86,7 @@ ax.legend(handles=[Patch(color=plots.L1_COLORS[k], label=k) for k in plots.L1_OR
           title="Área (nivel 1)", loc="lower right", fontsize=8.5, title_fontsize=9)
 plots.save(fig, "eda_target_l2.png")
 
-# Figura: 6 áreas de nivel 1
+# Figura de las 6 áreas de nivel 1
 fig, ax = plt.subplots(figsize=(7, 3.2))
 c1s = c1.reindex(plots.L1_ORDER)[::-1]
 ax.barh(c1s.index, c1s.values, color=[plots.L1_COLORS[k] for k in c1s.index], height=0.7)
@@ -107,7 +99,7 @@ ax.set_title("Distribución de la variable objetivo (nivel 1, 6 clases)")
 ax.grid(axis="y", visible=False)
 plots.save(fig, "eda_target_l1.png")
 
-# Figura: ambigüedad de la etiqueta (nº de categorías de nivel 2 distintas por proyecto)
+# Figura de la ambigüedad de la etiqueta (categorías de nivel 2 distintas por proyecto)
 out["n_l2_per_project"] = {str(k): int(v) for k, v in ds["all_l2"].map(len).value_counts().sort_index().items()}
 n_l2 = ds["all_l2"].map(len).clip(upper=5)
 dist = n_l2.value_counts().sort_index()
@@ -151,7 +143,7 @@ ax.set_title("Longitud en palabras")
 ax.grid(axis="x", visible=False)
 plots.save(fig, "eda_summary_length.png")
 
-# Resúmenes anómalamente cortos (ruido: a veces repiten el título o dicen solo "H2020")
+# Resúmenes muy cortos, que a veces solo repiten el título o dicen "H2020"
 short = ds[ds["summary_words"] < 30][["projectID", "title", "summary", "label_l2_name", "split"]]
 short.to_csv(R / "eda_short_summaries.csv", index=False)
 out["n_summaries_lt_30_words"] = int(len(short))
@@ -241,8 +233,8 @@ for area in plots.L1_ORDER:
                  f"> {r.summary.strip()[:700]}{'…' if len(r.summary) > 700 else ''}\n")
 (R / "eda_examples.md").write_text("\n".join(lines), encoding="utf-8")
 
-# Un ejemplo de cada disciplina de nivel 2 (train). Se toma el proyecto de menor
-# projectID con un resumen de longitud media, para que la elección sea determinista.
+# Un ejemplo por disciplina de nivel 2 (train), el de menor projectID entre los de
+# longitud media, para que salga siempre el mismo.
 lines = ["# Un ejemplo de resumen por disciplina de nivel 2 (partición de entrenamiento)\n"]
 for area in plots.L1_ORDER:
     in_area = train[train["label_l1_name"] == area]

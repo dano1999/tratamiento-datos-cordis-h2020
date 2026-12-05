@@ -1,9 +1,7 @@
-"""Preprocesamiento lingüístico de los resúmenes para TF-IDF y Word2Vec.
+"""Lematización de los resúmenes con spaCy para TF-IDF y Word2Vec.
 
-Cada resumen se convierte en una lista de lemas en minúsculas, sin
-puntuación, números, palabras vacías ni tokens de menos de tres caracteres.
-Como no aprende nada del corpus, se aplica a todos los proyectos a la vez sin
-filtrar información. Los embeddings contextuales usan el texto original.
+Se quedan los lemas alfabéticos en minúsculas, sin stopwords ni palabras de menos de
+tres letras. No aprende nada del corpus, así que se aplica a todo el dataset sin fuga.
 """
 from __future__ import annotations
 
@@ -16,16 +14,15 @@ MIN_TOKEN_LEN = 3
 
 
 def load_nlp() -> spacy.language.Language:
-    """Carga spaCy sin el analizador sintáctico ni el de entidades.
+    """Carga spaCy sin el parser ni el reconocedor de entidades.
 
-    Solo hacen falta la tokenización y la lematización, y desactivar el resto
-    lo hace más rápido sin cambiar los lemas.
+    Solo hacen falta tokenizar y lematizar, y así va más rápido.
     """
     return spacy.load(SPACY_MODEL, disable=["parser", "ner"])
 
 
 def clean_doc(doc: spacy.tokens.Doc) -> list[str]:
-    """Devuelve los lemas útiles de un documento ya procesado por spaCy."""
+    """Lemas útiles de un documento ya procesado por spaCy."""
     return [
         tok.lemma_.lower()
         for tok in doc
@@ -36,10 +33,10 @@ def clean_doc(doc: spacy.tokens.Doc) -> list[str]:
 def tokenize_corpus(
     texts: Iterable[str], n_process: int = 1, batch_size: int = 256
 ) -> Iterator[list[str]]:
-    """Aplica el pipeline a una colección de textos, manteniendo el orden.
+    """Lematiza una colección de textos manteniendo el orden.
 
-    Con n_process > 1 spaCy reparte el trabajo entre procesos. En Windows el
-    script que lo llame debe estar protegido con `if __name__ == "__main__":`.
+    Con n_process > 1 spaCy usa varios procesos, y en Windows el script debe ir protegido
+    con `if __name__ == "__main__":`.
     """
     nlp = load_nlp()
     for doc in nlp.pipe(texts, batch_size=batch_size, n_process=n_process):

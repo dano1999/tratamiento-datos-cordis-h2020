@@ -1,17 +1,7 @@
-"""Fine-tuning de roberta-base en las clases de nivel 2.
+"""Fine-tuning de roberta-base con las clases de nivel 2.
 
-Se entrena con train, se elige la mejor época por macro-F1 en validación y,
-con esos pesos, se guardan las probabilidades de validación y test para
-`09_evaluate.py` y `10_multilabel.py`. Aquí no se mide el test.
-
-Entrada : data/processed/dataset.parquet
-Salida  : data/processed/finetune_probs_val.npy, data/processed/finetune_probs_test.npy
-          results/finetune_history.csv, results/finetune_summary.json
-          figures/finetune_curves.png
-
-Uso:  python scripts/08_finetune.py [--epochs 6] [--batch-size 8] [--no-class-weights] [--limit N]
-      (la memoria usa 6 épocas, y --limit usa solo N documentos por partición, para
-      una prueba rápida, y guarda sus salidas con el sufijo _limit)
+Guarda las probabilidades de validación y test de la mejor época. El test se mide en 09 y 10.
+Uso: python scripts/08_finetune.py [--epochs 6] [--batch-size 8] [--no-class-weights] [--limit N]
 """
 from __future__ import annotations
 
