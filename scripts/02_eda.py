@@ -133,7 +133,7 @@ ax = axes[0]
 ax.hist(ch.clip(upper=2400), bins=np.arange(0, 2450, 50), color=plots.SEQUENTIAL,
         edgecolor="white", linewidth=0.5)
 ax.axvline(2000, color=plots.TEXT, lw=1.2, ls="--")
-ax.text(1960, ax.get_ylim()[1] * 0.92, "≈2.000 caracteres:\nlímite del campo", fontsize=8.5, ha="right")
+ax.text(1960, ax.get_ylim()[1] * 0.92, "≈2.000 caracteres:\nposible límite del campo", fontsize=8.5, ha="right")
 ax.set_xlabel("Caracteres por resumen (≥2.400 agrupados al final)")
 ax.set_ylabel("Nº de proyectos")
 ax.set_title("Longitud en caracteres")
