@@ -15,10 +15,12 @@ de los proyectos de investigación que financia. Trabajamos con los proyectos de
 esquema de financiación, países participantes, publicaciones, patentes y códigos temáticos).
 
 Cada proyecto lleva asociada una lista de términos de **EuroSciVoc**, la taxonomía de disciplinas
-científicas de la Oficina de Publicaciones de la UE. Es una jerarquía de hasta siete niveles cuyas
-raíces son los grandes campos de la OCDE (ciencias naturales, ingeniería, medicina, agricultura,
-ciencias sociales y humanidades). `SciVocCodes.xlsx` describe, en 1.013 filas, los nodos que aparecen
-en el conjunto de datos con su camino completo desde la raíz (tres filas no tienen código y se ignoran).
+científicas de la Oficina de Publicaciones de la UE. `SciVocCodes.xlsx` describe, en 1.013 filas, los
+nodos que aparecen en el conjunto de datos con su camino completo desde la raíz (tres filas no tienen
+código y se ignoran). En ese fichero los caminos tienen hasta siete niveles y hay seis raíces, que
+corresponden a grandes campos de la OCDE (ciencias naturales, ingeniería, medicina, agricultura,
+ciencias sociales y humanidades). El enunciado describe la taxonomía completa, con siete raíces, pero
+una de ellas no aparece en ningún proyecto del conjunto de datos.
 
 **Objetivo:** clasificar cada proyecto en su disciplina de **nivel 2** de EuroSciVoc a partir
 únicamente del texto de su resumen (problema multiclase), comparando representaciones del texto
@@ -205,7 +207,9 @@ información suficiente para clasificar:
 También se observan solapamientos que anticipan confusiones: *innovation*, *smes* y *market*
 aparecen en ciencias sociales (proyectos de apoyo a la innovación en pymes) y en ingeniería, y
 *political* / *social* aparecen tanto en ciencias sociales como en humanidades. En
-`results/eda_examples.md` hay un ejemplo de resumen por área.
+`results/eda_examples.md` hay un ejemplo de resumen por área de nivel 1 y, como complemento,
+`results/eda_examples_l2.md` recoge un ejemplo de cada una de las 39 disciplinas de nivel 2, tomado de
+la partición de entrenamiento.
 
 ## 3. Representaciones del texto
 
@@ -296,7 +300,7 @@ En la primera ronda (4 épocas) la mejor época fue la última y la curva seguí
 
 ### 4.4. Selección de hiperparámetros
 
-La búsqueda se hizo en dos rondas. En la primera, varios óptimos quedaron en el extremo de la rejilla: la SVM sobre TF-IDF en el valor más alto de `C` probado y los modelos sobre RoBERTa en los más bajos, y las redes sobre vectores densos en la capa oculta más grande. Cuando el mejor valor es un extremo no se sabe si más allá había uno mejor, así que en la segunda ronda se desplazaron las rejillas hacia esos extremos. También se quitaron valores que siempre eran peores y además los más lentos (la SVM sobre RoBERTa con `C = 1` tardaba 20 minutos por ajuste). Los resultados de ambas rondas están en `results/*_ronda1.*` y en los ficheros sin sufijo. Tras la segunda ronda solo un óptimo sigue en un extremo, el de la SVM sobre RoBERTa congelado (`C` = 0,0001), y con una meseta (0,304 frente a 0,303 con `C` = 0,001). Las SVM sobre Word2Vec quedan en el valor más alto de la segunda rejilla (`C` = 0,1), pero `C` = 1, probado en la primera ronda, ya era peor.
+La búsqueda se hizo en dos rondas. En la primera, varios óptimos quedaron en el extremo de la rejilla: la SVM sobre TF-IDF en el valor más alto de `C` probado y los modelos sobre RoBERTa en los más bajos, y las redes sobre vectores densos en la capa oculta más grande. Cuando el mejor valor es un extremo no se sabe si más allá había uno mejor, así que en la segunda ronda se desplazaron las rejillas hacia esos extremos. También se quitaron valores que siempre eran peores y además los más lentos (la SVM sobre RoBERTa con `C = 1` tardaba 20 minutos por ajuste). Los resultados de ambas rondas están en `results/*_ronda1.*` y en los ficheros sin sufijo. En la regularización `C` de los modelos lineales, tras la segunda ronda solo un óptimo sigue en un extremo, el de la SVM sobre RoBERTa congelado (`C` = 0,0001), y con una meseta (0,304 frente a 0,303 con `C` = 0,001). Las SVM sobre Word2Vec quedan en el valor más alto de la segunda rejilla (`C` = 0,1), pero `C` = 1, probado en la primera ronda, ya era peor. En las redes, dos configuraciones ganadoras usan una capa de 1.024 neuronas, el mayor tamaño de capa simple probado. No se amplió más porque pasar de 512 a 1.024 neuronas mejora como mucho 0,006.
 
 | Modelo | Hiperparámetro | Valores explorados (ronda 1 → ronda 2) |
 |---|---|---|
@@ -309,7 +313,7 @@ La búsqueda se hizo en dos rondas. En la primera, varios óptimos quedaron en e
 | Red | capas ocultas | (256), (512) → (256), (512), (1024), (512, 256) |
 | Red | dropout · pérdida ponderada | 0,2 · 0,5 · sí, no |
 
-Sumando las dos rondas se evaluaron 276 combinaciones de scikit-learn y 96 configuraciones de red. Solo en la segunda ronda (132 combinaciones y 64 redes), los ajustes de scikit-learn suman 177 minutos, unos 17 minutos de reloj con 12 procesos en paralelo, y los de las redes unos 9 minutos de GPU. Las 32 configuraciones de red que se repitieron en las dos rondas dieron exactamente la misma macro-F1. Al repetir todo el pipeline (§8.3), las redes sobre vectores densos volvieron a dar los mismos valores, y las redes sobre TF-IDF variaron como mucho 0,003 en validación, porque el producto disperso en GPU no es exactamente determinista. Ninguna elección cambió.
+Sumando las dos rondas se evaluaron 276 combinaciones de scikit-learn y 96 configuraciones de red. Solo en la segunda ronda (132 combinaciones y 64 redes), los ajustes de scikit-learn suman 177 minutos, unos 17 minutos de reloj con 12 procesos en paralelo, y los de las redes unos 9 minutos de GPU. Las 32 configuraciones de red que se repitieron en las dos rondas dieron exactamente la misma macro-F1. Al repetir todo el pipeline (§8.3), las redes sobre vectores densos volvieron a dar los mismos valores, y las redes sobre TF-IDF variaron como mucho 0,0033 en validación, sin cambiar ninguna elección. Una posible explicación es que el producto disperso en GPU no es exactamente determinista, aunque no se ha aislado su causa.
 
 Mejor configuración de cada representación y modelo (macro-F1 y accuracy en **validación**):
 
@@ -383,7 +387,9 @@ Todos los resultados de esta sección se obtienen con `scripts/09_evaluate.py`. 
 
 ### 5.2. Nivel 1 (6 clases): ¿cambia el ranking?
 
-Para cada representación se toma la mejor combinación de nivel 2 y se reentrena con la etiqueta de nivel 1, con los mismos hiperparámetros. El fine-tuning es la excepción. Repetirlo costaría otros 43 minutos de GPU, así que su resultado de nivel 1 se obtiene sustituyendo cada predicción de nivel 2 por su área de nivel 1. Para comparar, la última columna aplica esa misma sustitución a los demás sistemas.
+El enunciado pide repetir «vuestra mejor configuración» con el primer nivel y comprobar si cambia el ranking de las tres representaciones. Como la pregunta es sobre el ranking de las representaciones, se repite la mejor configuración de cada una de ellas. Se toma su mejor combinación de nivel 2 y se reentrena con la etiqueta de nivel 1, con los mismos hiperparámetros.
+
+**El fine-tuning es la excepción, y es una decisión consciente.** No se reentrenó con seis clases, porque supondría otros 43 minutos de GPU. Su resultado de nivel 1 se obtiene sustituyendo cada predicción de nivel 2 por su área de nivel 1. Es una aproximación razonable, porque en los tres sistemas en los que se hicieron las dos cosas, agrupar y reentrenar dan resultados muy próximos (la última columna de la tabla aplica la misma sustitución a los demás sistemas). Aun así, no es un entrenamiento directo a nivel 1, y la cifra del fine-tuning debe leerse como tal.
 
 ![Nivel 1 frente a nivel 2](figures/level1_vs_level2.png)
 
@@ -542,6 +548,7 @@ En la práctica, para clasificar cada proyecto en una sola disciplina, TF-IDF co
 - **El etiquetado puede estar sesgado hacia el propio texto.** Según el enunciado, parte de los términos EuroSciVoc se sugirieron con herramientas automáticas, y la propia taxonomía se construyó con un proceso semiautomático a partir del contenido de CORDIS. Las etiquetas pueden por tanto no ser del todo independientes del texto que usan los modelos. El diseño experimental no permite cuantificar este posible sesgo, y las métricas obtenidas tampoco permiten descartarlo.
 - **Una sola partición y una sola semilla.** Los intervalos de confianza recogen la incertidumbre por la muestra de test, pero no la variabilidad que introducirían otras particiones, semillas o ejecuciones del entrenamiento. En particular, no se ha medido cuánto cambiaría el fine-tuning con otra semilla.
 - **Búsqueda de hiperparámetros limitada.** Las rejillas se ampliaron cuando el óptimo quedó en un extremo, pero son rejillas pequeñas. El fine-tuning no se ajustó (tasa de aprendizaje y tamaño de lote fijos) y se paró en 6 épocas por coste, aunque la macro-F1 de validación seguía subiendo (§4.3).
+- **El fine-tuning no se reentrenó a nivel 1.** Su resultado de nivel 1 sale de agrupar sus predicciones de nivel 2 (§5.2). En los demás sistemas las dos estrategias dan resultados muy próximos, pero no se ha comprobado con el fine-tuning.
 - **Los modelos finales se entrenan solo con la partición de entrenamiento.** La validación se reservó para elegir configuraciones y para la parada temprana, con el mismo protocolo en todos los sistemas, así que esos datos no se usan para ajustar los modelos finales.
 - **Clases con muy pocos ejemplos.** Tres clases tienen entre 1 y 6 proyectos en test, así que su F1 es muy inestable y la macro-F1 es sensible a uno o dos aciertos (§5.1).
 - **Sin corrección por comparaciones múltiples.** El proyecto básico hace 13 comparaciones con el sistema de referencia (incluida la clase mayoritaria) y la extensión 7 pares en cuatro métricas. Las diferencias más ajustadas deben leerse con prudencia (§5.3, §6.3).
@@ -591,7 +598,7 @@ Las respuestas y propuestas de las herramientas de IA se utilizaron como apoyo y
 
 La documentación también se sometió a un proceso de revisión, contrastando las cifras y las conclusiones con los ficheros de resultados generados durante los experimentos.
 
-Tras aplicar los cambios de la revisión final, se volvió a ejecutar el pipeline completo siguiendo la tabla de Reproducibilidad, salvo el fine-tuning, cuyas probabilidades ya estaban guardadas. Todas las cifras de esta memoria se reprodujeron. Las únicas diferencias fueron variaciones de hasta 0,003 en la macro-F1 de validación de algunas redes sobre TF-IDF, que no cambiaron ninguna elección ni ningún resultado de test.
+Tras aplicar los cambios de la revisión final, se volvió a ejecutar el pipeline completo siguiendo la tabla de Reproducibilidad. El fine-tuning no se volvió a entrenar, se reutilizaron sus probabilidades guardadas. Se reprodujeron las cifras del conjunto de datos y los resultados de test, y se mantuvieron las configuraciones seleccionadas. Las únicas diferencias fueron variaciones de hasta 0,0033 en la macro-F1 de validación de algunas redes sobre TF-IDF, que no cambiaron ninguna decisión ni conclusión, y los tiempos de ejecución.
 
 De esta manera, la IA sirvió como herramienta de apoyo en el desarrollo, la experimentación y la documentación del proyecto, mientras que la revisión de las propuestas, la comprobación de los resultados y la gestión del repositorio quedaron bajo mi responsabilidad.
 
@@ -628,7 +635,7 @@ Sin GPU, los pasos 5, 7 y 8 se ejecutan en CPU, aunque tardan considerablemente 
 | 9 | `python scripts/09_evaluate.py` | Evaluación en test, nivel 1 y errores | `results/test_*`, `results/level1_results.csv`, `results/error_analysis.json`, 4 figuras | 5 min |
 | 10 | `python scripts/10_multilabel.py` | Extensión multietiqueta (14 configuraciones *one-vs-rest* sobre TF-IDF) | `results/multilabel_*`, `figures/multilabel_*.png` | 2 min |
 
-\* Medido en un portátil con 16 hilos de CPU y una GPU RTX 5050 de 8 GB.
+\* Tiempos aproximados de la ejecución original, en un portátil con 16 hilos de CPU y una GPU RTX 5050 de 8 GB. Pueden variar entre ejecuciones y entornos.
 
 Los scripts de búsqueda contienen las rejillas de la segunda ronda (§4.4). Los resultados de la primera ronda se conservan en los ficheros con sufijo `_ronda1`, y la primera ronda del fine-tuning se hizo con `--epochs 4`.
 
