@@ -432,9 +432,9 @@ El sistema de referencia es el mejor **en validación** (el fine-tuning), elegid
 Las 13 comparaciones están en `results/test_significance.csv`, y en todas el fine-tuning es significativamente mejor. Aplicando el criterio a las conclusiones:
 
 - **Fine-tuning frente a TF-IDF con SVM.** La ventaja es real pero modesta. El extremo del intervalo (−0,010) está cerca de cero y no se ha corregido por comparaciones múltiples, así que conviene leerla con prudencia.
-- **Ajustar el Transformer frente a usarlo congelado.** La diferencia (0,137) es seis veces el umbral. Es la conclusión más sólida del trabajo.
+- **Ajustar el Transformer frente a usarlo congelado.** La diferencia (0,137) es más de cinco veces el umbral. Es la conclusión más sólida del trabajo.
 - **TF-IDF frente a las representaciones densas fijas.** La diferencia (más de 0,05 con cualquier modelo) supera ampliamente el umbral.
-- **Dentro de las representaciones densas fijas y entre los modelos de TF-IDF.** Las diferencias (0,024 como mucho entre las densas, 0,016 entre SVM y logística sobre TF-IDF) quedan por debajo del umbral, así que no se puede decir cuál es mejor.
+- **Dentro de las representaciones densas fijas y entre los modelos de TF-IDF.** Las diferencias (0,024 como mucho entre las densas, 0,016 entre SVM y logística sobre TF-IDF) quedan por debajo del umbral, así que no se puede decir cuál es mejor. Estas comparaciones aplican el umbral típico, no un test pareado directo entre cada par de sistemas.
 
 ### 5.4. Análisis de errores
 
@@ -465,12 +465,58 @@ Este análisis confirma el techo anticipado en §1.1. Dos de cada tres proyectos
 
 ## 7. Conclusiones y limitaciones
 
-<!-- Respuesta a las preguntas del enunciado, limitaciones conocidas (etiqueta arbitraria,
-     techo, sesgo del etiquetado automático, recursos de cómputo, ...). -->
+### 7.1. Conclusiones
+
+**¿Qué representación funciona mejor?** Entre las representaciones fijas, TF-IDF, con más de 0,05 de macro-F1 sobre Word2Vec y RoBERTa congelado con cualquier modelo (§5.1), una diferencia que supera con holgura el umbral de significancia (§5.3). La disciplina de un proyecto se reconoce sobre todo por unos pocos términos técnicos muy específicos, y TF-IDF los conserva como dimensiones propias. Word2Vec y RoBERTa congelado los diluyen al promediar cientos de palabras en un único vector. Que RoBERTa congelado no supere a un Word2Vec entrenado con el propio corpus indica que un modelo preentrenado de uso general, sin adaptar, no aporta por sí solo una representación mejor para este problema.
+
+**¿Qué modelo funciona mejor?** Con TF-IDF, los modelos lineales son la mejor opción. La SVM queda por delante de la regresión logística, pero la diferencia (0,016) está por debajo del umbral práctico de §5.3 y no se ha contrastado con un test pareado entre ambas. La red en PyTorch sobreajusta y queda por debajo (§4.2). Con los vectores densos la red mejoraba a los modelos lineales en validación, pero en test la ventaja queda por debajo del umbral. La ponderación por clase es la decisión de modelado que más influye con TF-IDF (§4.4).
+
+**¿Compensa el fine-tuning?** Es el mejor sistema en validación y en test (macro-F1 0,434), significativamente mejor que todos los demás. Frente a TF-IDF con SVM la diferencia es significativa pero modesta (+0,035, con un intervalo de 0,010 a 0,058) y cuesta 43 minutos de GPU frente a unos segundos de CPU. La conclusión más sólida del trabajo es otra. Frente a la mejor combinación con RoBERTa congelado según validación (la red, 0,297 en test), ajustar los pesos del Transformer mejora 0,137, más de cinco veces el umbral de significancia. Un Transformer solo es claramente mejor que las alternativas clásicas cuando se adapta a la tarea.
+
+**¿Cambia el ranking en el nivel 1?** No. El orden de las representaciones es el mismo con 6 clases que con 39 (§5.2). Lo que cambia es la distancia entre los dos mejores sistemas. A nivel 1 la ventaja del fine-tuning sobre TF-IDF queda por debajo del umbral, posiblemente porque para distinguir seis grandes áreas bastan los términos técnicos que TF-IDF ya captura. Agrupar las predicciones de un modelo de nivel 2 da resultados muy próximos a entrenar directamente con la etiqueta de nivel 1 (diferencias de 0,013 como mucho).
+
+**¿Dónde fallan los modelos?** Sobre todo entre disciplinas hermanas (36 % de los errores, frente al 16 % que daría el azar) y en categorías que el proyecto también tiene (51 % de los errores). El patrón es el mismo en los 13 sistemas (§5.4). Gran parte del error medido refleja la arbitrariedad de quedarse con una sola etiqueta, y es la principal limitación del planteamiento, no de los modelos.
+
+En la práctica, TF-IDF con una SVM lineal ponderada es una solución muy competitiva, rápida y fácil de interpretar. El fine-tuning solo merece la pena si se dispone de GPU y se busca el último punto de rendimiento.
+
+### 7.2. Limitaciones
+
+- **La etiqueta única impone un techo.** Dos de cada tres proyectos tienen varias disciplinas de nivel 2, y la etiqueta es la primera categoría de su lista que tiene un ancestro de nivel 2 (§1.1). Las métricas miden el acuerdo con esa elección, no si la disciplina predicha es razonable.
+- **El etiquetado puede estar sesgado hacia el propio texto.** Según el enunciado, parte de los términos EuroSciVoc se sugirieron con herramientas automáticas, y la propia taxonomía se construyó con un proceso semiautomático a partir del contenido de CORDIS. Las etiquetas pueden por tanto no ser del todo independientes del texto que usan los modelos. Nuestras cifras son modestas y no lo hacen sospechar, pero no podemos medir cuánto influye.
+- **Una sola partición y una sola semilla.** Los intervalos de confianza recogen la incertidumbre por la muestra de test, pero no la variabilidad que introducirían otras particiones, semillas o ejecuciones del entrenamiento. En particular, no se ha medido cuánto cambiaría el fine-tuning con otra semilla.
+- **Búsqueda de hiperparámetros limitada.** Las rejillas se ampliaron cuando el óptimo quedó en un extremo, pero son rejillas pequeñas. El fine-tuning no se ajustó (tasa de aprendizaje y tamaño de lote fijos) y se paró en 6 épocas por coste, aunque la macro-F1 de validación seguía subiendo (§4.3).
+- **Los modelos finales se entrenan solo con la partición de entrenamiento.** La validación se reservó para elegir configuraciones y para la parada temprana, con el mismo protocolo en todos los sistemas, así que esos datos no se usan para ajustar los modelos finales.
+- **Clases con muy pocos ejemplos.** Tres clases tienen entre 1 y 6 proyectos en test, así que su F1 es muy inestable y la macro-F1 es sensible a uno o dos aciertos (§5.1).
+- **Sin corrección por comparaciones múltiples.** Se hacen 13 comparaciones con el sistema de referencia, y la más ajustada debe leerse con prudencia (§5.3).
+- **Alternativas no exploradas en las representaciones.** Para los vectores densos solo se probó la media (simple o ponderada por TF-IDF). Otras opciones, como el vector del token inicial o modelos entrenados específicamente para representar frases, podrían cambiar la comparación.
+- **Resúmenes recortados en origen.** Alrededor del 27 % de los resúmenes llega al tope de unos 2.000 caracteres (§2.4), así que parte del texto original no está disponible para ningún modelo.
 
 ## 8. Autoría y fuentes externas
 
-<!-- Código, modelos preentrenados, tutoriales o material externo utilizado, con referencia. -->
+### 8.1. Autoría
+
+Proyecto realizado en solitario por Daniel Bahrami, con conocimiento del profesor de la asignatura.
+
+### 8.2. Datos, modelos y bibliotecas
+
+- **Datos.** Proyectos H2020 publicados como datos abiertos por CORDIS (<https://cordis.europa.eu/projects>), en la versión proporcionada con el enunciado (`projects.xlsx`, `SciVocCodes.xlsx`). La jerarquía de categorías es la taxonomía EuroSciVoc, el Vocabulario Europeo de Ciencia, gestionada por la Oficina de Publicaciones de la UE (<https://op.europa.eu/web/eu-vocabularies/euroscivoc>).
+- **Modelos preentrenados.** `roberta-base` (<https://huggingface.co/FacebookAI/roberta-base>), de Liu et al. (2019), *RoBERTa: A Robustly Optimized BERT Pretraining Approach* (<https://arxiv.org/abs/1907.11692>). Para la lematización, el modelo `en_core_web_sm` de spaCy (<https://spacy.io/models/en#en_core_web_sm>).
+- **Bibliotecas.** numpy, pandas, scikit-learn, scipy, spaCy, gensim, PyTorch, Hugging Face Transformers, matplotlib, seaborn y wordcloud, con las versiones exactas de `requirements.txt`.
+- **Código de partida.** El preprocesamiento con spaCy, los parámetros iniciales de `TfidfVectorizer` y el cálculo del vector medio de Word2Vec parten de los ejemplos del Apéndice A del enunciado, adaptados en `src/cordis/preprocess.py` y `src/cordis/features.py`. El resto del código es propio.
+
+### 8.3. Uso de herramientas de IA
+
+<!-- PENDIENTE DE REVISAR CON DANIEL: redactar según cómo se haya usado realmente.
+     Completar el lunes con el entorno de pruebas (Claude Code) y las skills, si las hay. -->
+
+Durante el proyecto se ha usado un asistente de IA generativa (Claude, de Anthropic) como apoyo, con estas reglas de trabajo fijadas desde el principio.
+
+- **Desarrollo.** El asistente escribió buena parte del código y borradores de las secciones de este informe, a partir de las decisiones de modelado discutidas en cada paso con sus alternativas. Cada cambio se revisó, se ejecutó en local y se comprobó contra los resultados antes de incorporarlo, y varios se corrigieron tras la revisión.
+- **Control de versiones.** Todos los commits los ha hecho el autor desde su terminal, uno por paso, con una rama de trabajo y otra principal. El asistente nunca hizo commits ni ejecutó comandos de git que modificaran el repositorio. Cuando escribió directamente en los ficheros locales fue a petición del autor, que revisó cada cambio antes de incorporarlo.
+- **Documentación continua.** Fuera del repositorio se ha mantenido un documento técnico con la arquitectura, las decisiones y sus alternativas, las pruebas realizadas y el historial de commits.
+- **Entorno de pruebas.** *(Pendiente: batería de regresión local y revisión general con Claude Code, que prueba y propone cambios pero no edita el código.)*
+
+La responsabilidad sobre las decisiones finales, la revisión del contenido y la defensa del trabajo corresponde al autor. El objetivo ha sido entender cada decisión y cada línea de código para poder defenderlas en la presentación, no solo obtener resultados.
 
 ---
 
