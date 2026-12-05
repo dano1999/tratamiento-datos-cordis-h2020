@@ -1,14 +1,9 @@
 """Embeddings contextuales con un Transformer preentrenado y congelado.
 
-El modelo actúa solo como extractor de características: no se entrena y sus
-pesos no cambian. Cada resumen, sin preprocesar, se convierte en un vector
-haciendo la media de los vectores de salida de todos sus tokens (mean
-pooling), que aprovecha la información de todo el texto en lugar de quedarse
-solo con el token inicial.
-
-El modelo admite como máximo 512 tokens por entrada. Los resúmenes más largos
-se dividen en trozos consecutivos; el vector final es la media sobre todos los
-tokens del resumen, de modo que no se pierde ninguna parte del texto.
+El modelo solo extrae características. Cada resumen, sin preprocesar, se
+convierte en la media de los vectores de salida de sus tokens (mean pooling).
+Los resúmenes de más de 512 tokens se parten en trozos consecutivos y la
+media se hace sobre todos sus tokens, así que no se pierde texto.
 """
 from __future__ import annotations
 
@@ -50,9 +45,8 @@ def embed_documents(texts: Sequence[str], tokenizer, model, batch_size: int = 32
     """Calcula un vector por documento con el modelo congelado.
 
     Los trozos se ordenan por longitud antes de agruparlos en lotes para que el
-    relleno (padding) sea mínimo; el resultado se devuelve en el orden original.
-    En GPU se usa precisión mixta (fp16), que reduce memoria y tiempo sin
-    cambiar de forma apreciable los vectores.
+    relleno (padding) sea mínimo, y el resultado se devuelve en el orden original.
+    En GPU se usa precisión mixta (fp16) para ahorrar memoria y tiempo.
     """
     device = device or pick_device()
     model.to(device).eval()

@@ -1,13 +1,10 @@
-"""Clasificador de red neuronal (perceptrón multicapa) implementado en PyTorch.
+"""Perceptrón multicapa en PyTorch.
 
-La red recibe la misma representación vectorial que los modelos de
-scikit-learn (TF-IDF disperso o vectores densos estandarizados) y la
-transforma con una o dos capas ocultas no lineales antes de la capa de salida
-de 39 clases. Frente a un modelo lineal, puede combinar características de
-forma no lineal; el dropout y la parada temprana limitan el sobreajuste.
-
-La parada temprana usa la macro-F1 de validación: se guarda el estado de la
-red en la mejor época y se recupera al final. El test no interviene.
+Recibe la misma representación que los modelos de scikit-learn (TF-IDF
+disperso o vectores densos estandarizados) y añade una o dos capas ocultas
+no lineales antes de la de salida. El dropout y la parada temprana sobre la
+macro-F1 de validación limitan el sobreajuste, y al final se recuperan los
+pesos de la mejor época.
 """
 from __future__ import annotations
 
@@ -38,11 +35,10 @@ class MLP(nn.Module):
         self.net = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Aplica la red; admite entradas dispersas (TF-IDF) sin convertirlas a densas.
+        """Aplica la red sin convertir a densas las entradas dispersas (TF-IDF).
 
-        Con TF-IDF cada documento tiene unos cien términos no nulos entre decenas
-        de miles, así que la primera capa se calcula como producto disperso: es
-        mucho más rápido y ocupa mucha menos memoria que densificar el lote.
+        Cada documento tiene muy pocos términos no nulos, así que la primera capa se
+        calcula como producto disperso, mucho más rápido y ligero que densificar el lote.
         """
         if x.is_sparse:
             first = self.net[0]
@@ -80,9 +76,9 @@ class TrainResult:
 def class_weights(y: np.ndarray, n_classes: int) -> torch.Tensor:
     """Pesos inversamente proporcionales a la frecuencia de cada clase en train.
 
-    Es la misma fórmula que `class_weight="balanced"` de scikit-learn:
-    n_muestras / (n_clases · n_muestras_de_la_clase). Así un error en una clase
-    pequeña cuesta tanto, en conjunto, como uno en una clase grande.
+    Es la fórmula de `class_weight="balanced"` de scikit-learn,
+    n_muestras / (n_clases · n_muestras_de_la_clase), con la que todas las clases
+    pesan lo mismo en la pérdida total.
     """
     counts = np.bincount(y, minlength=n_classes).astype(np.float64)
     w = len(y) / (n_classes * np.maximum(counts, 1))

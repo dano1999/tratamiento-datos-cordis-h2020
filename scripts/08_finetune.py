@@ -1,17 +1,17 @@
-"""Fine-tuning de roberta-base para clasificar los resúmenes en las 39 clases de nivel 2.
+"""Fine-tuning de roberta-base en las clases de nivel 2.
 
 Se entrena con train, se elige la mejor época por macro-F1 en validación y,
-con esos pesos, se guardan las probabilidades de validación y de test para el
-bloque de evaluación. Las métricas de test no se calculan ni se muestran aquí:
-el test no interviene en ninguna decisión del entrenamiento.
+con esos pesos, se guardan las probabilidades de validación y test para
+`09_evaluate.py` y `10_multilabel.py`. Aquí no se mide el test.
 
 Entrada : data/processed/dataset.parquet
 Salida  : data/processed/finetune_probs_val.npy, data/processed/finetune_probs_test.npy
           results/finetune_history.csv, results/finetune_summary.json
           figures/finetune_curves.png
 
-Uso:  python scripts/08_finetune.py [--epochs 4] [--batch-size 8] [--no-class-weights] [--limit N]
-      (--limit usa solo N documentos por partición, para una prueba rápida)
+Uso:  python scripts/08_finetune.py [--epochs 6] [--batch-size 8] [--no-class-weights] [--limit N]
+      (la memoria usa 6 épocas, y --limit usa solo N documentos por partición, para
+      una prueba rápida, y guarda sus salidas con el sufijo _limit)
 """
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def main() -> None:
 
     res = finetune(model, train_loader, eval_loaders["val"], y["train"], y["val"], len(classes), cfg, device)
 
-    # Probabilidades con los pesos de la mejor época (el test solo se guarda, no se evalúa aquí)
+    # Probabilidades con los pesos de la mejor época
     suffix = "" if not args.limit else "_limit"
     for s in ("val", "test"):
         np.save(config.PROCESSED_DIR / f"finetune_probs_{s}{suffix}.npy", predict_proba(model, eval_loaders[s], device))

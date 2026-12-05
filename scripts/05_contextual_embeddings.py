@@ -26,7 +26,7 @@ from cordis.data import load_dataset
 
 
 def slug(model_name: str) -> str:
-    """Nombre de fichero a partir del nombre del modelo (p. ej. allenai/scibert -> scibert)."""
+    """Nombre de fichero a partir del nombre del modelo (p. ej. org/modelo-x.y -> modelo-x_y)."""
     return model_name.split("/")[-1].replace(".", "_")
 
 

@@ -4,8 +4,10 @@ Entrada : data/raw/projects.xlsx (descripción general) y data/processed/dataset
 Salida  : figures/eda_*.png  y  results/eda_*.{csv,json,md}
 
 Las estadísticas de vocabulario (términos frecuentes, nube de palabras,
-términos por área) se calculan SOLO con la partición de entrenamiento, para no
-mirar el test en ninguna fase del proyecto.
+términos por área) y los ejemplos por área se calculan solo con
+entrenamiento. Las distribuciones de etiquetas, longitudes, años y países, y
+la lista de resúmenes muy cortos, usan todo el dataset: son descriptivas y no
+se ajusta nada con ellas.
 
 Uso:  python scripts/02_eda.py
 """
@@ -52,6 +54,7 @@ out["dataset_rows"] = len(ds)
 # 2. Variable objetivo: distribución, desbalance y baseline
 # -----------------------------------------------------------------------------
 def imbalance(counts: pd.Series) -> dict:
+    """Medidas de desbalance de una distribución de clases y el baseline de la clase mayoritaria."""
     p = counts / counts.sum()
     k = len(counts)
     pmax = p.max()

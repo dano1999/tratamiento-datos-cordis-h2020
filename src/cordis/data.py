@@ -1,17 +1,14 @@
 """Carga de datos, construcción de la variable objetivo y partición train/val/test.
 
-Regla de etiquetado:
-  * Para cada término EuroSciVoc de un proyecto se sube por la jerarquía hasta
-    su ancestro de nivel 2. Los términos de nivel 1 no tienen ancestro de nivel
-    2 y se descartan.
-  * Etiqueta única: la del primer término del proyecto que produzca un nivel 2
-    válido. La etiqueta de nivel 1 es la raíz de ese mismo nivel 2.
-  * Se descartan los proyectos sin ninguna etiqueta válida.
+Cada término EuroSciVoc del proyecto se sube por la jerarquía hasta su
+ancestro de nivel 2. Los términos de nivel 1 no tienen ninguno y se descartan.
+La etiqueta es el nivel 2 del primer término válido, y la de nivel 1, su raíz.
+Los proyectos sin ningún término válido quedan fuera.
 
-Además se guardan TODAS las categorías de nivel 1 y 2 de cada proyecto
-(columnas all_l2 / all_l1): no se usan para entrenar, pero sirven para el
-análisis de errores ("¿la clase predicha era una de las descartadas?") y para
-la extensión multietiqueta.
+También se guardan todas las categorías de nivel 2 y 1 de cada proyecto
+(`all_l2`, `all_l1`). La clasificación de etiqueta única no las usa como
+objetivo, pero sirven para el análisis de errores, y la extensión
+multietiqueta entrena con `all_l2`.
 """
 from __future__ import annotations
 
@@ -36,6 +33,7 @@ LabelRule = Literal["first_valid", "first_code"]
 # ----------------------------------------------------------------------------
 @dataclass
 class Taxonomy:
+    """Jerarquía EuroSciVoc: camino desde la raíz y nombre de cada código."""
     path: dict[int, tuple[int, ...]]  # código -> camino de ids desde la raíz
     name: dict[int, str]  # código -> nombre de la categoría
 
@@ -45,18 +43,21 @@ class Taxonomy:
         return p[1] if p is not None and len(p) >= 2 else None
 
     def level1(self, code: int) -> int | None:
+        """Raíz (nivel 1) del código, o None si no está en la taxonomía."""
         p = self.path.get(code)
         return p[0] if p is not None else None
 
     def level(self, code: int) -> int | None:
+        """Profundidad del código en la jerarquía (1 = raíz), o None si no existe."""
         p = self.path.get(code)
         return len(p) if p is not None else None
 
 
 def load_taxonomy(path: Path = config.SCIVOC_XLSX) -> Taxonomy:
+    """Lee SciVocCodes.xlsx y construye la taxonomía."""
     s = pd.read_excel(path)
-    # 3 filas del fichero no tienen código (full_code acaba en '/'): ningún
-    # proyecto puede referenciarlas, así que se ignoran.
+    # Algunas filas no tienen código (full_code acaba en '/') y ningún proyecto
+    # puede referirse a ellas.
     s = s.dropna(subset=["code"]).copy()
     s["code"] = s["code"].astype(int)
     tpath = {
@@ -71,7 +72,7 @@ def load_taxonomy(path: Path = config.SCIVOC_XLSX) -> Taxonomy:
 # Proyectos
 # ----------------------------------------------------------------------------
 def _parse_list(x) -> list:
-    """'[155, 56306972]' -> [155, 56306972];  NaN -> []."""
+    """'[155, 56306972]' -> [155, 56306972], y NaN -> []."""
     if isinstance(x, str) and x.strip():
         return list(ast.literal_eval(x))
     return []
@@ -87,7 +88,7 @@ def _count_ids(x) -> int:
 
 
 def load_raw_projects(path: Path = config.PROJECTS_XLSX) -> pd.DataFrame:
-    """Lee projects.xlsx (tarda ~1 min: el Excel pesa 35 MB)."""
+    """Lee projects.xlsx. Es un Excel grande y tarda en cargarse."""
     if not Path(path).exists():
         raise FileNotFoundError(
             f"No encuentro {path}. Copia projects.xlsx y SciVocCodes.xlsx en "
@@ -99,13 +100,13 @@ def load_raw_projects(path: Path = config.PROJECTS_XLSX) -> pd.DataFrame:
 def add_labels(
     df: pd.DataFrame, tax: Taxonomy, rule: LabelRule = "first_valid"
 ) -> pd.DataFrame:
-    """Añade label_l2, label_l1 (códigos), sus nombres y all_l2 / all_l1.
+    """Añade las etiquetas de nivel 2 y 1 (código y nombre) y las listas all_l2 y all_l1.
 
-    rule="first_valid": primer término con ancestro de nivel 2, que es lo que
-        describe literalmente el enunciado -> conserva el 90,40 % de los proyectos.
-    rule="first_code": solo se mira el primer término; si es de nivel 1, el
-        proyecto se descarta -> conserva el 90,31 % (el punto de control).
-    La diferencia son 31 proyectos cuyo primer término es una raíz.
+    rule="first_valid": primer término con ancestro de nivel 2, como describe el
+        enunciado.
+    rule="first_code": solo se mira el primer término y, si es de nivel 1, el
+        proyecto se descarta. Es la regla del punto de control del enunciado y
+        pierde los pocos proyectos cuyo primer término es una raíz.
     """
     df = df.copy()
     codes = df["euroSciVocCode"].map(_parse_list)
@@ -138,13 +139,12 @@ def add_labels(
 
 
 def majority_label_change(df: pd.DataFrame, tax: Taxonomy) -> tuple[float, float]:
-    """Fracción de etiquetas (nivel 2, nivel 1) que cambiarían con la regla de la mayoría.
+    """Fracción de etiquetas de nivel 2 y 1 que cambiarían con la regla de la mayoría.
 
-    En lugar del primer término válido, se toma la categoría más repetida entre
-    los ancestros de los términos del proyecto. En caso de empate gana la que
-    aparece antes en la lista, así que solo cuentan los cambios reales.
-    df debe contener euroSciVocCode, label_l2 y label_l1, y solo proyectos con
-    etiqueta válida. Cuantifica lo arbitrario de quedarse con una sola etiqueta.
+    Mide lo arbitrario de quedarse con una sola etiqueta: en vez del primer
+    término válido se toma la categoría más repetida entre sus ancestros. Los
+    empates los gana la que aparece antes, así que solo cuentan los cambios
+    reales. `df` debe tener solo proyectos con etiqueta válida.
     """
     codes = df["euroSciVocCode"].map(_parse_list)
     l2 = codes.map(lambda lst: [tax.level2(c) for c in lst if tax.level2(c) is not None])
@@ -158,14 +158,14 @@ def majority_label_change(df: pd.DataFrame, tax: Taxonomy) -> tuple[float, float
     return float(change_l2), float(change_l1)
 
 def add_metadata(df: pd.DataFrame) -> pd.DataFrame:
-    """Variables derivadas de los metadatos (EDA y extensión 'qué aporta el texto')."""
+    """Añade variables derivadas de los metadatos (año, duración, países, publicaciones, longitud del resumen)."""
     df = df.copy()
     df["start_year"] = df["startDate"].dt.year.astype("Int64")
     df["duration_days"] = (df["endDate"] - df["startDate"]).dt.days.astype("Int64")
     df["n_countries"] = df["countryContr"].fillna("").str.split().map(len)
-    # Ojo: Excel corta las celdas a 32.767 caracteres, así que algunas listas de
-    # publicaciones vienen truncadas (no son listas Python válidas). Se cuentan
-    # los IDs con una regex y se marca el truncado: ahí el número es un mínimo.
+    # Excel corta las celdas a 32.767 caracteres y algunas listas de publicaciones
+    # llegan truncadas. Se cuentan los IDs con una regex y se marca el truncado,
+    # porque en esas filas el número es solo un mínimo.
     df["n_publications"] = df["publicationID"].map(_count_ids)
     df["publications_truncated"] = df["publicationID"].fillna("").str.len().ge(EXCEL_CELL_LIMIT)
     df["n_patents"] = df["patentID"].map(_count_ids)
@@ -185,7 +185,7 @@ def make_split(
 ) -> pd.Series:
     """Partición estratificada train/val/test, fija y reproducible.
 
-    Hay resúmenes duplicados exactos (proyectos reenviados con otro ID). Para
+    Hay resúmenes duplicados exactos con distinto ID. Para
     que un mismo texto no aparezca a la vez en train y en test, se parte sobre
     textos únicos y luego cada proyecto hereda la partición de su texto.
     """
@@ -216,7 +216,11 @@ KEEP_COLS = [
 
 
 def build_dataset(rule: LabelRule = "first_valid") -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Devuelve (dataset_filtrado_con_split, proyectos_completos_con_etiquetas)."""
+    """Construye el dataset de trabajo a partir de los Excel.
+
+    Devuelve los proyectos con etiqueta válida y su partición, y todos los
+    proyectos con sus etiquetas (para las cifras de control).
+    """
     tax = load_taxonomy()
     raw = load_raw_projects()
     full = add_metadata(add_labels(raw, tax, rule=rule))
@@ -235,4 +239,5 @@ def load_dataset() -> pd.DataFrame:
 
 
 def get_split(df: pd.DataFrame, name: str) -> pd.DataFrame:
+    """Filas de una partición ("train", "val" o "test"), con el índice reiniciado."""
     return df[df["split"] == name].reset_index(drop=True)

@@ -1,14 +1,9 @@
 """Preprocesamiento lingüístico de los resúmenes para TF-IDF y Word2Vec.
 
-Cada resumen se convierte en una lista de lemas en minúsculas, quitando
-puntuación, números, palabras vacías y tokens de uno o dos caracteres. Es una
-transformación documento a documento que no aprende nada del corpus, así que
-puede aplicarse a todos los proyectos antes de separar las particiones sin
-filtrar información de validación o test. Lo que sí aprende de los datos
-(vocabulario, IDF, embeddings) se ajusta después solo con entrenamiento.
-
-Los embeddings contextuales no usan este preprocesamiento: trabajan con el
-texto original.
+Cada resumen se convierte en una lista de lemas en minúsculas, sin
+puntuación, números, palabras vacías ni tokens de menos de tres caracteres.
+Como no aprende nada del corpus, se aplica a todos los proyectos a la vez sin
+filtrar información. Los embeddings contextuales usan el texto original.
 """
 from __future__ import annotations
 
@@ -23,8 +18,8 @@ MIN_TOKEN_LEN = 3
 def load_nlp() -> spacy.language.Language:
     """Carga spaCy sin el analizador sintáctico ni el de entidades.
 
-    Solo hacen falta la tokenización y la lematización; desactivar el resto
-    multiplica la velocidad sin cambiar los lemas.
+    Solo hacen falta la tokenización y la lematización, y desactivar el resto
+    lo hace más rápido sin cambiar los lemas.
     """
     return spacy.load(SPACY_MODEL, disable=["parser", "ner"])
 
@@ -43,7 +38,7 @@ def tokenize_corpus(
 ) -> Iterator[list[str]]:
     """Aplica el pipeline a una colección de textos, manteniendo el orden.
 
-    Con n_process > 1 spaCy reparte el trabajo entre procesos; en Windows el
+    Con n_process > 1 spaCy reparte el trabajo entre procesos. En Windows el
     script que lo llame debe estar protegido con `if __name__ == "__main__":`.
     """
     nlp = load_nlp()

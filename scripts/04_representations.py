@@ -1,7 +1,7 @@
 """Construye las representaciones TF-IDF y Word2Vec y mide sus propiedades.
 
 TF-IDF se calcula aquí con la configuración de partida solo para describirlo
-(tamaño del vocabulario, dispersión); sus hiperparámetros definitivos se
+(tamaño del vocabulario, dispersión). Sus hiperparámetros definitivos se
 eligen en validación junto con cada modelo. Word2Vec, que es lo costoso, se
 entrena una sola vez con los resúmenes de entrenamiento y se guarda.
 
@@ -50,8 +50,7 @@ def main() -> None:
         "pct_nonzero": round(float(100 * x_train.nnz / np.prod(x_train.shape)), 3),
         "mean_terms_per_doc": round(float(x_train.nnz / x_train.shape[0]), 1),
     }
-    # Términos que elimina max_df: las «palabras vacías del dominio», ordenadas
-    # de más a menos frecuente (menor IDF = aparecen en más documentos)
+    # Términos que quita max_df, de más a menos frecuente (menor IDF primero)
     no_max_df = make_tfidf(max_df=1.0).fit(join_tokens(train_tokens))
     removed = set(no_max_df.vocabulary_) - set(tfidf.vocabulary_)
     removed = sorted(removed, key=lambda t: no_max_df.idf_[no_max_df.vocabulary_[t]])

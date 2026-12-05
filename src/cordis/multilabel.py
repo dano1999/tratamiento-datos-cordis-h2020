@@ -1,16 +1,14 @@
 """Clasificación multietiqueta de nivel 2: predecir todas las disciplinas de cada proyecto.
 
-El proyecto básico reduce cada proyecto a una sola disciplina, aunque dos de
-cada tres tienen varias. Aquí se usan todas como objetivo y se entrena un
-clasificador binario independiente por disciplina (one-vs-rest). Cada uno da
-una puntuación, y el conjunto predicho son las disciplinas que superan un
-umbral común, elegido en validación. Si ninguna lo supera, se predice la de
-mayor puntuación, porque todo proyecto tiene al menos una disciplina.
+El proyecto básico reduce cada proyecto a una disciplina, aunque la mayoría
+tiene varias. Aquí se entrena un clasificador binario por disciplina
+(one-vs-rest) y se predicen las disciplinas cuya puntuación alcanza un umbral
+común, elegido en validación. Si ninguna lo alcanza se predice la de mayor
+puntuación, porque todo proyecto tiene al menos una.
 
-Las métricas se calculan a partir de los aciertos, falsos positivos y falsos
-negativos de cada disciplina, de modo que el bootstrap del test es rápido y
-los modelos de etiqueta única se pueden evaluar igual, como si predijeran un
-conjunto de una sola disciplina.
+Las métricas se calculan con los recuentos por disciplina, lo que hace rápido
+el bootstrap y permite evaluar igual los modelos de etiqueta única, como
+conjuntos de una sola disciplina.
 """
 from __future__ import annotations
 
@@ -23,7 +21,7 @@ from sklearn.multiclass import OneVsRestClassifier
 from cordis.models import build_estimator
 
 # Umbrales que se prueban en validación. Las probabilidades (regresión
-# logística, softmax del fine-tuning) van de 0 a 1; las puntuaciones de la SVM
+# logística, softmax del fine-tuning) van de 0 a 1, y las puntuaciones de la SVM
 # son distancias al hiperplano, con 0 como frontera por defecto.
 THRESHOLD_GRID = {
     "proba": np.round(np.arange(0.01, 0.951, 0.01), 2),
@@ -56,9 +54,8 @@ def single_to_matrix(y_pred: np.ndarray, n_classes: int) -> np.ndarray:
 def fit_scores(model: str, params: dict, x: dict, y_train: np.ndarray) -> dict[str, np.ndarray]:
     """Entrena un clasificador binario por disciplina y puntúa validación y test.
 
-    La regresión logística devuelve la probabilidad de cada disciplina y la
-    SVM su distancia al hiperplano. En los dos casos, cuanto mayor es la
-    puntuación, más seguro está el modelo de que la disciplina corresponde.
+    La regresión logística devuelve probabilidades y la SVM márgenes de decisión.
+    En los dos casos, más alto significa más probable.
     """
     clf = OneVsRestClassifier(build_estimator(model, params, dense=False)).fit(x["train"], y_train)
     score = clf.predict_proba if model == "logreg" else clf.decision_function
@@ -66,7 +63,7 @@ def fit_scores(model: str, params: dict, x: dict, y_train: np.ndarray) -> dict[s
 
 
 def predict_sets(scores: np.ndarray, threshold: float) -> np.ndarray:
-    """Disciplinas cuya puntuación supera el umbral, con al menos una por proyecto."""
+    """Disciplinas cuya puntuación alcanza el umbral, con al menos una por proyecto."""
     pred = (scores >= threshold).astype(np.uint8)
     empty = pred.sum(axis=1) == 0
     pred[empty, scores[empty].argmax(axis=1)] = 1
@@ -82,7 +79,7 @@ def _counts(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[np.ndarray, np.ndar
 
 
 def _f1(tp, fp, fn) -> np.ndarray:
-    """F1 a partir de los recuentos; vale 0 cuando no hay ni aciertos ni errores."""
+    """F1 a partir de los recuentos, que vale 0 cuando no hay ni aciertos ni errores."""
     den = 2 * tp + fp + fn
     return np.divide(2 * tp, den, out=np.zeros(np.shape(tp), dtype=float), where=den > 0)
 
@@ -116,7 +113,7 @@ def per_class_f1(y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
 
 
 def choose_threshold(scores: np.ndarray, y_true: np.ndarray, grid: np.ndarray) -> tuple[float, pd.DataFrame]:
-    """Umbral con mejor macro-F1 en validación y la curva completa de métricas."""
+    """Primer umbral con la mejor macro-F1 en validación y la curva completa de métricas."""
     rows = [{"threshold": float(t), **ml_scores(y_true, predict_sets(scores, t))} for t in grid]
     curve = pd.DataFrame(rows)
     best = float(curve.loc[curve["macro_f1"].idxmax(), "threshold"])
@@ -127,10 +124,9 @@ def bootstrap_ml(y_true: np.ndarray, preds: dict[str, np.ndarray], pairs: list[t
                  n_boot: int = 1000, seed: int = 42) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Intervalos de confianza por sistema y diferencias pareadas entre pares de sistemas.
 
-    Igual que en la evaluación de etiqueta única, todos los sistemas se miden
-    sobre las mismas muestras bootstrap, así que las diferencias son pareadas.
-    Cada par (a, b) da la diferencia a − b en las cuatro métricas, con su IC
-    95 %; es significativa si el intervalo no contiene el cero.
+    Todos los sistemas se miden sobre las mismas muestras bootstrap. Cada par
+    (a, b) da la diferencia a − b en las cuatro métricas con su IC 95 %, y es
+    significativa si el intervalo no contiene el cero.
     """
     rng = np.random.default_rng(seed)
     n = len(y_true)

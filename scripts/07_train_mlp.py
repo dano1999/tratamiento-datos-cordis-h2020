@@ -1,10 +1,9 @@
-"""Selección de hiperparámetros de la red neuronal (PyTorch) sobre validación.
+"""Selección de hiperparámetros de la red neuronal (PyTorch) en validación.
 
-Se entrena la red con cada representación (TF-IDF, Word2Vec con media simple,
-Word2Vec con media ponderada y RoBERTa congelado) y cada combinación de la
-rejilla, con parada temprana sobre la macro-F1 de validación. Para TF-IDF se
-reutiliza la configuración del vectorizador que mejor funcionó con los
-modelos de scikit-learn. El test no se usa.
+Se entrena la red con cada representación y cada combinación de la rejilla,
+con parada temprana sobre la macro-F1 de validación. TF-IDF usa la
+configuración del vectorizador que mejor funcionó con scikit-learn. El test
+no se usa.
 
 Entrada : data/processed/*, results/sklearn_best.json
 Salida  : results/mlp_selection.csv, results/mlp_best.json, results/mlp_history.csv
@@ -32,9 +31,8 @@ REPRESENTATIONS = ["tfidf", "w2v_mean", "w2v_tfidf", "roberta"]
 REP_LABELS = {"tfidf": "TF-IDF", "w2v_mean": "Word2Vec (media)",
               "w2v_tfidf": "Word2Vec (media TF-IDF)", "roberta": "RoBERTa congelado"}
 
-# Segunda ronda: en la primera (capas de 256 y 512), las redes sobre vectores densos
-# tenían el óptimo en la capa más grande, así que se añaden una capa de 1024 y una
-# arquitectura de dos capas ocultas.
+# Las capas de 1024 y la arquitectura de dos capas se añadieron porque, solo con
+# 256 y 512, las redes sobre vectores densos tenían el óptimo en la más grande.
 GRID = [
     {"hidden": hidden, "dropout": dropout, "class_weighted": weighted}
     for hidden in ((256,), (512,), (1024,), (512, 256))
@@ -84,7 +82,7 @@ def main() -> None:
     ds = load_dataset()
     masks = {s: (ds["split"] == s).to_numpy() for s in ("train", "val")}
     classes = np.sort(ds["label_l2"].astype(int).unique())
-    y = np.searchsorted(classes, ds["label_l2"].astype(int).to_numpy())  # 0..38
+    y = np.searchsorted(classes, ds["label_l2"].astype(int).to_numpy())  # índices de clase consecutivos
     y_train, y_val = y[masks["train"]], y[masks["val"]]
 
     grid = GRID[:2] if args.quick else GRID

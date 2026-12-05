@@ -1,10 +1,8 @@
 """Representaciones vectoriales de los resúmenes: TF-IDF y Word2Vec.
 
-Todo lo que se estima a partir de los datos (vocabulario, IDF, embeddings,
-escalado) se ajusta únicamente con los documentos de entrenamiento y después
-se aplica sin cambios a validación y test. Ajustarlo con todo el corpus
-filtraría información de las particiones de evaluación e inflaría los
-resultados.
+Todo lo que se aprende de los datos (vocabulario, IDF, embeddings) se ajusta
+solo con entrenamiento y se aplica sin cambios a validación y test, para no
+filtrar información de las particiones de evaluación.
 """
 from __future__ import annotations
 
@@ -21,8 +19,8 @@ from cordis import config
 def join_tokens(tokens: Sequence[Sequence[str]]) -> list[str]:
     """Une las listas de lemas en cadenas separadas por espacios.
 
-    Así los vectorizadores de scikit-learn pueden trabajar sobre el texto ya
-    preprocesado sin volver a tokenizarlo, y siguen admitiendo n-gramas.
+    Así los vectorizadores de scikit-learn trabajan sobre el texto ya
+    preprocesado sin volver a tokenizarlo.
     """
     return [" ".join(t) for t in tokens]
 
@@ -47,8 +45,8 @@ def make_tfidf(min_df: int = 5, max_df: float = 0.5, ngram_range: tuple[int, int
 def _stable_hash(text: str) -> int:
     """Hash determinista para inicializar los vectores de Word2Vec.
 
-    gensim usa por defecto el `hash` de Python, que cambia entre ejecuciones;
-    con este hash, la misma semilla da siempre los mismos embeddings.
+    gensim usa por defecto el `hash` de Python, que cambia entre ejecuciones.
+    Con este hash, la misma semilla da siempre los mismos embeddings.
     """
     return zlib.crc32(text.encode("utf-8"))
 
@@ -58,7 +56,7 @@ def train_word2vec(train_tokens: Sequence[Sequence[str]], vector_size: int = 200
                    workers: int = 1, seed: int = config.SEED) -> Word2Vec:
     """Entrena Word2Vec (skip-gram por defecto) solo con los resúmenes de entrenamiento.
 
-    Con `workers=1` el resultado es exactamente reproducible; con más hilos es
+    Con `workers=1` el resultado es exactamente reproducible, y con más hilos es
     más rápido, pero el orden de las actualizaciones varía entre ejecuciones.
     """
     return Word2Vec(
@@ -70,15 +68,12 @@ def train_word2vec(train_tokens: Sequence[Sequence[str]], vector_size: int = 200
 
 def doc_vectors(tokens: Sequence[Sequence[str]], w2v: Word2Vec,
                 weighting: str = "mean", tfidf: TfidfVectorizer | None = None) -> np.ndarray:
-    """Convierte cada documento en la media de los vectores de sus palabras.
+    """Representa cada documento como la media de los vectores de sus palabras.
 
-    weighting="mean": media simple de los vectores de los tokens que están en
-        el vocabulario de Word2Vec (las palabras fuera de vocabulario se omiten).
-    weighting="tfidf": media ponderada por el peso TF-IDF de cada palabra en el
-        documento, para que los términos característicos pesen más que los
-        comunes. Requiere un vectorizador TF-IDF de unigramas ya ajustado con
-        entrenamiento.
-    Un documento sin ningún token en el vocabulario queda como vector de ceros.
+    Con weighting="mean" es la media simple, y con weighting="tfidf", la media
+    ponderada por el peso TF-IDF de cada palabra, que necesita un vectorizador de
+    unigramas ajustado con entrenamiento. Las palabras sin embedding se omiten y
+    un documento sin ninguna queda como vector de ceros.
     """
     vocab = w2v.wv.index_to_key
     emb = w2v.wv.vectors.astype(np.float32)

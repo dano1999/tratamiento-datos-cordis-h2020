@@ -1,21 +1,21 @@
 """Extensión: clasificación multietiqueta de nivel 2.
 
-Pregunta: ¿cuánto rendimiento esconde la formulación de etiqueta única? Se
-comparan cuatro formas de predecir las disciplinas de nivel 2 de cada
-proyecto, todas evaluadas contra el conjunto completo de sus disciplinas:
+¿Cuánto rendimiento esconde la formulación de etiqueta única? Se comparan
+tres formas de predecir las disciplinas de nivel 2 de cada proyecto, todas
+evaluadas contra el conjunto completo de sus disciplinas:
 
-1. Etiqueta única, una disciplina: los modelos del proyecto básico tal cual.
-2. Etiqueta única con umbral: los mismos modelos, pero prediciendo todas las
-   disciplinas cuya puntuación supera un umbral elegido en validación.
-3. Multietiqueta: un clasificador binario por disciplina (one-vs-rest)
-   entrenado con todas las disciplinas del proyecto, con umbral elegido en
-   validación.
+1. Etiqueta única: los modelos del proyecto básico, una disciplina.
+2. Etiqueta única con umbral: los mismos modelos, prediciendo todas las
+   disciplinas cuya puntuación alcanza un umbral elegido en validación.
+3. Multietiqueta: un clasificador binario por disciplina, entrenado con
+   todas las del proyecto y con umbral elegido en validación.
 
-Comparar 1 con 2 mide lo que se gana solo por predecir varias disciplinas;
-comparar 2 con 3, lo que se gana además por entrenar con todas ellas.
+Comparar 1 con 2 mide lo que se gana solo por predecir varias disciplinas, y
+2 con 3, lo que se gana además por entrenar con todas (cada sistema con sus
+propios hiperparámetros y umbral). Las formas 1 y 2 se aplican a la SVM con
+TF-IDF y, si están sus probabilidades, al fine-tuning.
 
-Se usa TF-IDF con la configuración ganadora del proyecto básico. La selección
-de hiperparámetros y de umbrales se hace en validación, y el test se usa una
+Hiperparámetros y umbrales se eligen en validación, y el test se evalúa una
 sola vez, con intervalos bootstrap y diferencias pareadas.
 
 Entrada : data/processed/dataset.parquet, data/processed/tokens.parquet,
@@ -23,7 +23,7 @@ Entrada : data/processed/dataset.parquet, data/processed/tokens.parquet,
           data/processed/finetune_probs_{val,test}.npy (opcional)
 Salida  : results/multilabel_selection.csv, results/multilabel_test.csv,
           results/multilabel_significance.csv, results/multilabel_per_class.csv,
-          results/multilabel_summary.json
+          results/multilabel_summary.json,
           figures/multilabel_threshold.png, figures/multilabel_per_class.png,
           figures/multilabel_cardinality.png
 
@@ -47,10 +47,10 @@ from cordis.multilabel import (
     ml_scores, per_class_f1, predict_sets, single_to_matrix,
 )
 
-# Rejilla de los clasificadores binarios: la misma familia que en el proyecto básico.
-# En una primera prueba el óptimo quedó en el valor más alto de C de cada modelo
-# (SVM con C=1 y logística con C=10), así que la rejilla se desplazó hacia arriba
-# hasta que el óptimo quedó dentro: la SVM alcanza una meseta entre C=3 y C=10.
+# Rejilla de los clasificadores binarios, con los mismos modelos que el proyecto
+# básico. Los valores de C son más altos que allí porque, con la rejilla
+# original, el óptimo quedaba en el extremo superior, y con esta queda dentro
+# (la SVM se estabiliza entre C=3 y C=10).
 GRID = {
     "linsvc": [{"C": c, "class_weight": w} for c in (0.3, 1.0, 3.0, 10.0) for w in (None, "balanced")],
     "logreg": [{"C": c, "class_weight": w} for c in (3.0, 10.0, 30.0) for w in (None, "balanced")],

@@ -1,12 +1,9 @@
-"""Selección de hiperparámetros de los modelos de scikit-learn sobre validación.
+"""Selección de hiperparámetros de los modelos de scikit-learn en validación.
 
-Para cada representación (TF-IDF, Word2Vec con media simple, Word2Vec con media
-ponderada y embeddings de RoBERTa congelado) y cada modelo (regresión
-logística y SVM lineal), se entrena con train cada combinación de la rejilla y
-se mide en validación. El test no se usa en ningún momento.
-
-Las combinaciones se reparten entre varios procesos; el resultado no depende
-del número de procesos.
+Para cada representación y cada modelo (regresión logística y SVM lineal) se
+entrena con train cada combinación de la rejilla y se mide en validación. El
+test no se usa. Las combinaciones se reparten entre procesos, y el resultado
+no depende de cuántos.
 
 Entrada : data/processed/dataset.parquet, tokens.parquet, w2v_*.npy, emb_roberta-base.npy
 Salida  : results/sklearn_selection.csv   (todas las combinaciones probadas)

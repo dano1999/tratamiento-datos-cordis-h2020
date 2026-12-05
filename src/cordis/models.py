@@ -1,13 +1,9 @@
 """Representaciones de entrada, clasificadores de scikit-learn y métricas comunes.
 
-Todos los experimentos comparten la misma partición y las mismas métricas, de
-forma que cualquier diferencia entre configuraciones se debe a la
-representación o al modelo y no a cómo se han medido.
-
-La métrica de selección es la macro-F1: con 39 clases muy desbalanceadas, la
-accuracy premia a un modelo que acierte las clases grandes aunque ignore las
-pequeñas, mientras que la macro-F1 pondera por igual el rendimiento en cada
-clase.
+Todos los experimentos comparten partición y métricas, así que las
+diferencias se deben a la representación o al modelo. La métrica de
+selección es la macro-F1, que pesa igual todas las clases. Con clases muy
+desbalanceadas, la accuracy premiaría acertar solo las grandes.
 """
 from __future__ import annotations
 
@@ -71,9 +67,9 @@ def dense_split(name: str, masks: dict[str, np.ndarray]) -> dict[str, np.ndarray
 def build_estimator(model: str, params: dict, dense: bool):
     """Crea un clasificador de scikit-learn a partir de su nombre y sus hiperparámetros.
 
-    - "logreg": regresión logística multinomial; además de la clase, da
+    - "logreg": regresión logística multinomial. Además de la clase, da
       probabilidades interpretables.
-    - "linsvc": SVM lineal; con representaciones dispersas de alta dimensión
+    - "linsvc": SVM lineal. Con representaciones dispersas de alta dimensión
       suele ser tan buena o mejor que la logística y mucho más rápida.
     Con vectores densos de pocas dimensiones y muchas muestras se resuelve el
     problema primal (`dual=False`), que es mucho más rápido.
@@ -85,11 +81,10 @@ def build_estimator(model: str, params: dict, dense: bool):
     raise ValueError(f"modelo desconocido: {model}")
 
 
-# Rejillas de búsqueda: C controla la regularización (C pequeño = más regularización).
-# Es la segunda ronda: en la primera, el óptimo de la SVM sobre TF-IDF quedó en el
-# valor más alto probado (C=1) y el de los modelos sobre RoBERTa en los más bajos,
-# así que se desplazó la rejilla hacia esos extremos y se quitaron los valores que
-# siempre eran peores y además los más lentos (SVM densa con C=1, logística con C=30).
+# Rejillas de búsqueda (C pequeño = más regularización). Se ampliaron hacia C más
+# alto en la SVM con TF-IDF y hacia C más bajo en los vectores densos, porque ahí
+# quedaba el óptimo, y se quitaron valores que siempre eran peores y además los
+# más lentos (SVM densa con C=1, logística dispersa con C=30).
 SKLEARN_GRID = {
     "tfidf_vectorizer": [
         {"max_df": max_df, "ngram_range": ngram}

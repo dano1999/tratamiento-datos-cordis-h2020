@@ -1,16 +1,11 @@
 """Evaluación en test: incertidumbre, significancia y análisis de errores.
 
-El test tiene 4.800 documentos, así que cualquier métrica calculada sobre él
-tiene un error de muestreo. Para no interpretar diferencias que podrían
-deberse al azar se usa bootstrap: se remuestrean los documentos de test con
-reemplazo muchas veces y se recalcula la métrica en cada remuestreo.
-
-- El intervalo de confianza al 95 % de un sistema son los percentiles 2,5 y
-  97,5 de su métrica en los remuestreos.
-- Para comparar dos sistemas se usa bootstrap pareado: en cada remuestreo se
-  evalúan los dos sobre los mismos documentos y se guarda la diferencia. Si el
-  intervalo de esa diferencia no contiene el cero, la diferencia es
-  significativa al 95 %.
+Toda métrica calculada sobre el test tiene error de muestreo. Para no
+interpretar diferencias debidas al azar se usa bootstrap: se remuestrea el
+test con reemplazo y se recalcula la métrica en cada muestra. El IC 95 % son
+los percentiles 2,5 y 97,5. Para comparar dos sistemas se evalúan los dos
+sobre las mismas muestras (bootstrap pareado), y la diferencia es
+significativa si su intervalo no contiene el cero.
 """
 from __future__ import annotations
 
@@ -40,7 +35,7 @@ def bootstrap(y_true: np.ndarray, preds: dict[str, np.ndarray], n_classes: int,
     """Intervalos de confianza por sistema y diferencias pareadas frente a `reference`.
 
     Devuelve dos tablas: la primera con macro-F1 y accuracy (valor e IC 95 %)
-    de cada sistema; la segunda con la diferencia de macro-F1 de cada sistema
+    de cada sistema, y la segunda con la diferencia de macro-F1 de cada sistema
     respecto al de referencia, su IC 95 % y si es significativa.
     """
     rng = np.random.default_rng(seed)
@@ -84,21 +79,18 @@ def bootstrap(y_true: np.ndarray, preds: dict[str, np.ndarray], n_classes: int,
 
 def error_breakdown(y_true: np.ndarray, y_pred: np.ndarray, parent: np.ndarray,
                     all_l2: list[set[int]]) -> dict:
-    """Clasifica los errores según la taxonomía y las etiquetas descartadas.
+    """Clasifica los errores según la taxonomía y las demás categorías del proyecto.
 
-    parent[c]: índice de la categoría de nivel 1 de la clase c.
-    all_l2[i]: conjunto de clases de nivel 2 que tenía el documento i (todas,
-        no solo la elegida como etiqueta).
-
-    Devuelve el porcentaje de errores entre categorías hermanas (mismo nivel 1),
-    la tasa que cabría esperar si los errores se repartieran al azar entre las
-    demás clases, y el porcentaje de errores en los que la clase predicha era
-    una de las categorías descartadas del proyecto (errores «aparentes»).
+    `parent[c]` es el índice de nivel 1 de la clase c, y `all_l2[i]`, el conjunto
+    de clases de nivel 2 del documento i. Devuelve el porcentaje de errores entre
+    categorías hermanas, el que cabría esperar por azar, el de errores en los que
+    la clase predicha era otra categoría del proyecto, el de cualquiera de los
+    dos casos y la accuracy si se acepta cualquier categoría del proyecto.
     """
     wrong = np.flatnonzero(y_true != y_pred)
     n_classes = len(parent)
     sibling = parent[y_true[wrong]] == parent[y_pred[wrong]]
-    # Azar: fracción de las otras 38 clases que son hermanas de la clase real
+    # Azar: fracción de las demás clases que son hermanas de la clase real
     n_siblings = np.array([(parent == parent[c]).sum() - 1 for c in range(n_classes)])
     expected = (n_siblings[y_true[wrong]] / (n_classes - 1)).mean()
     in_discarded = np.array([y_pred[i] in all_l2[i] for i in wrong])

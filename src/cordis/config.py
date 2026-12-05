@@ -1,9 +1,8 @@
-"""Configuración global del proyecto: rutas y semilla.
+"""Configuración global del proyecto: rutas, partición y semilla.
 
-Las rutas se resuelven respecto a la raíz del repositorio, así que los scripts
-funcionan igual se lancen desde PyCharm, desde la terminal o desde un notebook.
-Si guardas los Excel en otra carpeta, define la variable de entorno
-CORDIS_DATA_DIR apuntando a ella (no hace falta tocar el código).
+Las rutas se resuelven desde la raíz del repositorio, así que los scripts
+funcionan igual desde cualquier carpeta. Si los Excel están en otro sitio,
+basta con definir la variable de entorno CORDIS_DATA_DIR.
 """
 from __future__ import annotations
 
@@ -33,7 +32,11 @@ TEST_SIZE = 0.15
 
 
 def set_seed(seed: int = SEED) -> None:
-    """Fija las semillas de random, numpy y (si está instalado) torch."""
+    """Fija las semillas de random, numpy y (si está instalado) torch.
+
+    PYTHONHASHSEED solo afecta a los procesos que se lancen después, como los
+    trabajadores de joblib. El hash del proceso actual ya está fijado.
+    """
     random.seed(seed)
     np.random.seed(seed)
     os.environ["PYTHONHASHSEED"] = str(seed)
@@ -47,5 +50,6 @@ def set_seed(seed: int = SEED) -> None:
 
 
 def ensure_dirs() -> None:
+    """Crea las carpetas de salida si no existen."""
     for d in (PROCESSED_DIR, FIGURES_DIR, RESULTS_DIR):
         d.mkdir(parents=True, exist_ok=True)

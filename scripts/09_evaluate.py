@@ -1,17 +1,19 @@
-"""Evaluación final en test de todos los modelos seleccionados.
+"""Evaluación final en test de los modelos de etiqueta única.
 
-Es el único paso que usa el test, y lo usa una sola vez:
+Todas las configuraciones se eligieron antes en validación, y aquí el test se
+usa una sola vez para medirlas.
+
 1. Reentrena con train la mejor configuración de cada representación y modelo
-   (elegida antes en validación) y predice test. El fine-tuning ya guardó sus
-   probabilidades de test con los pesos de su mejor época de validación.
-2. Calcula macro-F1, accuracy y weighted-F1 con intervalos de confianza al 95 %
-   por bootstrap, y compara cada sistema con el de referencia (el mejor en
-   validación, no en test) mediante bootstrap pareado.
+   y predice test. El fine-tuning ya guardó sus probabilidades de test.
+2. Calcula macro-F1 y accuracy con intervalos al 95 % por bootstrap (y la
+   weighted-F1 como valor puntual), y compara cada sistema con el de
+   referencia, el mejor en validación, mediante bootstrap pareado.
 3. Desglose por clase, matriz de confusión y análisis de errores del sistema
-   de referencia: ¿se confunden categorías hermanas de la taxonomía? ¿la clase
-   predicha era una de las categorías descartadas del proyecto?
-4. Nivel 1: reentrena la mejor configuración de cada representación con las 6
-   clases de nivel 1 y compara el ranking de las representaciones.
+   de referencia: errores entre categorías hermanas y errores en los que la
+   clase predicha era otra de las categorías del proyecto.
+4. Nivel 1: reentrena con las 6 clases la mejor configuración de cada
+   representación. El fine-tuning no se reentrena: su nivel 1 se obtiene de
+   sus predicciones de nivel 2.
 
 Entrada : data/processed/*, results/sklearn_best.json, results/mlp_best.json,
           data/processed/finetune_probs_{val,test}.npy (opcional)

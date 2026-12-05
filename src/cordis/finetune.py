@@ -1,15 +1,10 @@
 """Fine-tuning de un Transformer preentrenado para la clasificación de nivel 2.
 
 A diferencia de los embeddings congelados, aquí se actualizan todos los pesos
-del Transformer con las etiquetas del problema: el modelo aprende qué rasgos
-del texto distinguen las disciplinas, en lugar de reutilizar una
-representación genérica.
-
-El bucle de entrenamiento está escrito directamente en PyTorch para que cada
-paso sea explícito: pérdida de entropía cruzada ponderada por clase,
-optimizador AdamW, tasa de aprendizaje con calentamiento lineal y decaimiento
-lineal, precisión mixta en GPU y selección de la mejor época por macro-F1 en
-validación.
+con las etiquetas del problema. El bucle está escrito en PyTorch: entropía
+cruzada ponderada por clase, AdamW, calentamiento y decaimiento lineal de la
+tasa de aprendizaje, precisión mixta en GPU y elección de la mejor época por
+macro-F1 en validación.
 """
 from __future__ import annotations
 
@@ -33,7 +28,7 @@ class FinetuneConfig:
     model_name: str = "roberta-base"
     max_length: int = 512
     batch_size: int = 8
-    grad_accum: int = 4          # lote efectivo = batch_size · grad_accum = 32
+    grad_accum: int = 4          # lote efectivo = batch_size · grad_accum (32 por defecto)
     lr: float = 2e-5
     weight_decay: float = 0.01
     epochs: int = 4
@@ -44,7 +39,7 @@ class FinetuneConfig:
 
 @dataclass
 class FinetuneResult:
-    """Pesos de la mejor época y la historia del entrenamiento."""
+    """Mejor época, sus métricas de validación, la historia del entrenamiento y su duración."""
 
     best_epoch: int
     best_val: dict
@@ -55,15 +50,18 @@ class FinetuneResult:
 def encode(texts: list[str], tokenizer, max_length: int) -> list[list[int]]:
     """Tokeniza los resúmenes una sola vez, truncando a la longitud máxima del modelo.
 
-    Con roberta-base solo 26 resúmenes (0,08 %) superan los 512 tokens, así que
-    truncar pierde una fracción despreciable del texto.
+    Casi ningún resumen supera los 512 tokens de roberta-base, así que truncar
+    apenas pierde texto.
     """
     return tokenizer(texts, truncation=True, max_length=max_length)["input_ids"]
 
 
 def make_loader(ids: list[list[int]], labels: np.ndarray | None, pad_id: int,
                 batch_size: int, shuffle: bool, seed: int) -> DataLoader:
-    """Lotes con relleno dinámico: cada lote se rellena solo hasta su secuencia más larga."""
+    """Lotes con relleno dinámico: cada lote se rellena solo hasta su secuencia más larga.
+
+    Sin etiquetas (`labels=None`) se usa -1 como etiqueta de relleno.
+    """
 
     def collate(batch):
         width = max(len(x[0]) for x in batch)
