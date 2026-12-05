@@ -125,12 +125,13 @@ def plot_per_class(pc: pd.DataFrame, a: str, b: str) -> None:
 
 def plot_cardinality(y_true: np.ndarray, preds: dict[str, np.ndarray]) -> None:
     """Número de disciplinas por proyecto: real frente a predicho."""
-    k = np.arange(1, 7)
     series = {"real": y_true, **preds}
+    top = max(int(m.sum(axis=1).max()) for m in series.values())
+    k = np.arange(1, top + 1)
     width = 0.8 / len(series)
     fig, ax = plt.subplots(figsize=(8, 3.4))
     for i, (key, m) in enumerate(series.items()):
-        counts = np.bincount(m.sum(axis=1), minlength=8)[1:7] / len(m)
+        counts = np.bincount(m.sum(axis=1), minlength=top + 1)[1:] / len(m)
         color = plots.TEXT_2 if key == "real" else COLORS[key]
         label = "Real" if key == "real" else LABELS[key]
         ax.bar(k + (i - (len(series) - 1) / 2) * width, counts, width * 0.9, color=color, label=label)
